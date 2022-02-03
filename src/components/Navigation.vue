@@ -20,7 +20,7 @@ function navigateWebsite(url) {
       <div class="top-navigation__nav-item-list">
         <div
           class="top-navigation__nav-item"
-          @click="navigateWebsite('/#/')"
+          @click="navigateWebsite('/')"
         >
           <it-icon
             class="top-navigation__nav-item-icon"
@@ -31,7 +31,7 @@ function navigateWebsite(url) {
         </div>
         <div
           class="top-navigation__nav-item"
-          @click="navigateWebsite('/#/career')"
+          @click="navigateWebsite('/career')"
         >
           <it-icon
             class="top-navigation__nav-item-icon"
@@ -42,7 +42,7 @@ function navigateWebsite(url) {
         </div>
         <div
           class="top-navigation__nav-item"
-          @click="navigateWebsite('/#/projects')"
+          @click="navigateWebsite('/projects')"
         >
           <it-icon
             class="top-navigation__nav-item-icon"
