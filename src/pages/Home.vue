@@ -5,7 +5,7 @@
 <template>
  <div class="home-page">
   <div class="home-page__self-photo">
-    <it-avatar src="/assets/img/selfy-full-size.jpeg" size="180px" />
+    <it-avatar src="/src/assets/selfy-full-size.jpeg" size="180px" />
   </div>
   <div class="home-page__self-intro">
     <p class="self-intro__primary">
