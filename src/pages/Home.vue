@@ -1,11 +1,12 @@
 <script setup>
   import BaseList from '../components/BaseList.vue'
+  import avatarImg from '../assets/selfy-full-size.jpeg'
 </script>
 
 <template>
  <div class="home-page">
   <div class="home-page__self-photo">
-    <it-avatar src="./public/assets/img/selfy-full-size.jpeg" size="180px" />
+    <it-avatar :src="avatarImg" size="181px" />
   </div>
   <div class="home-page__self-intro">
     <p class="self-intro__primary">
