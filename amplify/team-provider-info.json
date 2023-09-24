@@ -1,0 +1,20 @@
+{
+  "staging": {
+    "awscloudformation": {
+      "AuthRoleName": "amplify-amplify1ad6da79c0bc4-staging-180009-authRole",
+      "UnauthRoleArn": "arn:aws:iam::510906177002:role/amplify-amplify1ad6da79c0bc4-staging-180009-unauthRole",
+      "AuthRoleArn": "arn:aws:iam::510906177002:role/amplify-amplify1ad6da79c0bc4-staging-180009-authRole",
+      "Region": "us-east-1",
+      "DeploymentBucketName": "amplify-amplify1ad6da79c0bc4-staging-180009-deployment",
+      "UnauthRoleName": "amplify-amplify1ad6da79c0bc4-staging-180009-unauthRole",
+      "StackName": "amplify-amplify1ad6da79c0bc4-staging-180009",
+      "StackId": "arn:aws:cloudformation:us-east-1:510906177002:stack/amplify-amplify1ad6da79c0bc4-staging-180009/33c9bd00-5b04-11ee-a6cf-1223671682e7",
+      "AmplifyAppId": "d39lmatvl89u2e"
+    },
+    "categories": {
+      "auth": {
+        "momofamilywebsite": {}
+      }
+    }
+  }
+}

@@ -1,12 +1,21 @@
 <script setup>
-  import BaseList from '../components/BaseList.vue'
-  import avatarImg from '../assets/selfy-full-size.jpeg'
+import BaseList from '../components/BaseList.vue'
+import avatarImg from '../assets/selfy-full-size.jpeg'
+import { Storage } from 'aws-amplify'
+import { onMounted } from 'vue'
+
+let imgUrl;
+
+onMounted(async () => {
+  imgUrl = await Storage.get('selfy-full-size.jpeg'); 
+});
+
 </script>
 
 <template>
  <div class="home-page">
   <div class="home-page__self-photo">
-    <it-avatar :src="avatarImg" size="181px" />
+    <it-avatar :src="imgUrl" size="181px" />
   </div>
   <div class="home-page__self-intro">
     <p class="self-intro__primary">

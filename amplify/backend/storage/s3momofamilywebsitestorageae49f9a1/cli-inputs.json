@@ -1,0 +1,12 @@
+{
+  "resourceName": "s3momofamilywebsitestorageae49f9a1",
+  "bucketName": "momo-family-website-storage-ae49f9a1",
+  "policyUUID": "680c9a38",
+  "storageAccess": "auth",
+  "guestAccess": [],
+  "authAccess": [
+    "CREATE_AND_UPDATE",
+    "READ",
+    "DELETE"
+  ]
+}
