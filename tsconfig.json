@@ -8,6 +8,7 @@
     "target": "es5",
     "sourceMap": true,
     "allowJs": true,
-    "noUnusedLocals": false
+    "noUnusedLocals": false,
+    "skiplibcheck": true,
   }
 }

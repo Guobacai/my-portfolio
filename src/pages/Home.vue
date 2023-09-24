@@ -2,12 +2,19 @@
 import BaseList from '../components/BaseList.vue'
 import avatarImg from '../assets/selfy-full-size.jpeg'
 import { Storage } from 'aws-amplify'
-import { onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 
-let imgUrl;
+const imgUrlRef = ref('');
 
 onMounted(async () => {
-  imgUrl = await Storage.get('selfy-full-size.jpeg'); 
+  
+  imgUrlRef.value = await Storage.get("selfy-full-size.jpeg", {
+      level: "public"
+  });
+
+  console.log('image url', imgUrlRef.value);
+
+  // imgUrl = await Storage.get('selfy-full-size.jpeg'); 
 });
 
 </script>
@@ -15,7 +22,7 @@ onMounted(async () => {
 <template>
  <div class="home-page">
   <div class="home-page__self-photo">
-    <it-avatar :src="imgUrl" size="181px" />
+    <it-avatar :src="imgUrlRef" size="180px" />
   </div>
   <div class="home-page__self-intro">
     <p class="self-intro__primary">

@@ -5,10 +5,10 @@ import App from './App.vue'
 import CareerLife from './pages/CareerLife.vue';
 import Home from './pages/Home.vue';
 import Projects from './pages/Projects.vue'
-import { Amplify, Storage } from 'aws-amplify'
-import awsconfig from './aws-exports'
+import { Amplify } from 'aws-amplify'
+import awsmobile from './aws-exports.js'
 
-Amplify.configure(awsconfig)
+Amplify.configure(awsmobile)
 
 import 'equal-vue/dist/style.css'
 
