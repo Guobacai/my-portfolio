@@ -5,6 +5,10 @@ import App from './App.vue'
 import CareerLife from './pages/CareerLife.vue';
 import Home from './pages/Home.vue';
 import Projects from './pages/Projects.vue'
+import { Amplify, Storage } from 'aws-amplify'
+import awsconfig from './aws-exports'
+
+Amplify.configure(awsconfig)
 
 import 'equal-vue/dist/style.css'
 
@@ -15,11 +19,11 @@ const routes = [
   },
   {
     path: '/career',
-    component: CareerLife 
+    component: CareerLife
   },
   {
     path: '/projects',
-    component: Projects 
+    component: Projects
   }
 ];
 
