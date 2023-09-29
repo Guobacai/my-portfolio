@@ -11,7 +11,7 @@ const shouldBeCompactView = inject('shouldBeCompactView')
       <template v-slot:title>
         <div>
           How-to-vue
-          <a href="https://www.how-to-vue.com/vue/" target="_blank">
+          <a href="https://github.com/Guobacai/howtovue" target="_blank">
             <it-icon name="launch" outlined />
           </a>
         </div>

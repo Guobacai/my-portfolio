@@ -25,6 +25,7 @@ onUnmounted(() => {
 })
 
 provide('shouldBeCompactView', isCompacted);
+
 </script>
 
 <template>
@@ -59,20 +60,29 @@ body {
 
 <style scoped>
   .momo-website {
-    height: 100%;
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
     background-color: var(--momo-bg-color);
   }
 
   .momo-website__top-nav {
     position: sticky;
     top: 0;
-    height: 60px;
     z-index: 1;
+    height: 60px;
   }
 
   .momo-website__main-content {
-    height: calc(100% - 60px);
-    padding: 20px 10px;
+    position: relative;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
   }
 
   .momo-website--black-theme {

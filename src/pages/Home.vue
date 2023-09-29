@@ -35,11 +35,12 @@ onMounted(async () => {
 
 <style scoped>
   .home-page {
+    width: 100%;
+    height: 100%;
     display: flex;
     justify-content: center;
     flex-direction: column;
     color: var(--momo-ft-color);
-    padding-top: 50px;
   }
 
   .home-page__self-photo {
