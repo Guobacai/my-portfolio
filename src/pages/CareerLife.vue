@@ -111,7 +111,7 @@ const timelineItemMode = computed(() => shouldBeCompactView.value ? 'compact' : 
 <style scoped>
   .career-life {
     color: var(--momo-ft-color);
-    padding: 20px 0;
+    padding: 20px 5px;
   }
 
   .career-life__side-projects {

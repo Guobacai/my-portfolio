@@ -10,7 +10,6 @@
     "@aws-crypto/sha256-js": "^5.1.0",
     "aws-amplify": "^5.3.11",
     "equal-vue": "^0.79.3",
-    "flag-icons": "^6.0.0",
     "vue": "^3.2.25",
     "vue-router": "^4.0.12"
   },

@@ -1,6 +1,6 @@
 <script setup>
 import BaseList from '../components/BaseList.vue'
-import avatarImg from '../assets/selfy-full-size.jpeg'
+import githubMark from '../assets/github-mark.svg'
 import { Storage } from 'aws-amplify'
 import { ref, onMounted } from 'vue'
 
@@ -30,6 +30,13 @@ onMounted(async () => {
     </p>
     <p>Hello, my name is Jigang Li</p>
   </div>
+  <div class="home-page__socials">
+    <div>
+      <a href="https://github.com/Guobacai" target="_blank">
+        <img class="home-page__github-icon" :src="githubMark">
+      </a>
+    </div>
+  </div>
  </div> 
 </template>
 
@@ -53,6 +60,16 @@ onMounted(async () => {
     font-weight: bold;
     color: #5274ff;
     padding: 20px 0;
+  }
+
+  .home-page__socials {
+    display: flex;
+    justify-content: center;
+  }
+
+  .home-page__github-icon {
+    width: 40px;
+    height: 40px;
   }
 
   .home-page__navs {
