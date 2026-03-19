@@ -1,6 +1,7 @@
 {
   "name": "momo_website",
   "version": "0.0.0",
+  "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -8,14 +9,16 @@
   },
   "dependencies": {
     "@aws-crypto/sha256-js": "^5.1.0",
+    "@tailwindcss/postcss": "^4.2.1",
     "aws-amplify": "^5.3.11",
     "equal-vue": "^0.79.3",
+    "tailwindcss": "^4.2.1",
     "vue": "^3.2.25",
     "vue-router": "^4.0.12"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^2.0.0",
     "sass": "^1.45.2",
-    "vite": "^2.7.2"
+    "vite": "^8.0.0"
   }
 }

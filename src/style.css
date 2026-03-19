@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --blue-50: #e8f3fc;
+    --blue-100: #c8e1f7;
+    --blue-200: #93c5ef;
+    --blue-300: #7ab8e0;
+    --blue-400: #4a9fd4;
+    --blue-500: #2b86c5;
+    --blue-700: #1a5a8a;
+    --blue-900: #0d2f4a;
+    --off-white: #f4f8fc;
+    --text-dark: #0d2035;
+    --text-mid: #3d5a72;
+    --text-light: #7a9bb4;
+    --border: #d8eaf6;
+    --shadow: 0 4px 24px rgba(42, 108, 165, 0.08);
+    --shadow-lg: 0 12px 48px rgba(42, 108, 165, 0.15);
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+    color: var(--text-dark);
+    overflow-x: hidden;
+    background: #ffffff;
+  }
+}

@@ -1,16 +1,12 @@
 import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router';
-import Equal from 'equal-vue'
 import App from './App.vue'
-import CareerLife from './pages/CareerLife.vue';
 import Home from './pages/Home.vue';
-import Projects from './pages/Projects.vue'
 import { Amplify } from 'aws-amplify'
 import awsmobile from './aws-exports.js'
+import './style.css'
 
 Amplify.configure(awsmobile)
-
-import 'equal-vue/dist/style.css'
 
 const routes = [
   {
@@ -18,12 +14,8 @@ const routes = [
     component: Home
   },
   {
-    path: '/career',
-    component: CareerLife
-  },
-  {
-    path: '/projects',
-    component: Projects
+    path: '/:pathMatch(.*)*',
+    redirect: '/'
   }
 ];
 
@@ -33,7 +25,5 @@ const router = createRouter({
 });
 
 const app = createApp(App);
-
 app.use(router);
-app.use(Equal);
 app.mount('#app');
