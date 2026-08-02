@@ -2,6 +2,8 @@ import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router';
 import App from './App.vue'
 import Home from './pages/Home.vue';
+import Interests from './pages/Interests.vue';
+import RocketLab from './pages/interests/RocketLab.vue';
 import { Amplify } from 'aws-amplify'
 import awsmobile from './aws-exports.js'
 import './style.css'
@@ -12,6 +14,14 @@ const routes = [
   {
     path: '/',
     component: Home
+  },
+  {
+    path: '/interests',
+    component: Interests
+  },
+  {
+    path: '/interests/investment/rocketlab',
+    component: RocketLab
   },
   {
     path: '/:pathMatch(.*)*',

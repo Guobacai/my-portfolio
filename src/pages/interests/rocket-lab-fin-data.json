@@ -1,0 +1,217 @@
+{
+  "meta": {
+    "company": "Rocket Lab Corporation (Nasdaq: RKLB)",
+    "currency": "USD",
+    "units": "revenue/backlog/cashFlow figures are exact dollar amounts; *Exact fields are in raw dollars",
+    "sources": [
+      "https://investors.rocketlabcorp.com/news-releases/news-release-details/rocket-lab-announces-first-quarter-2026-financial-results",
+      "https://investors.rocketlabcorp.com/news-releases/news-release-details/rocket-lab-announces-fourth-quarter-and-full-year-2025-financial",
+      "https://investors.rocketlabcorp.com/news-releases/news-release-details/rocket-lab-announces-third-quarter-2025-financial-results-posts",
+      "https://investors.rocketlabcorp.com/news-releases/news-release-details/rocket-lab-announces-second-quarter-2025-financial-results-posts",
+      "SEC 10-Q/10-K filings (CIK 0001819994) for backlog/remaining-performance-obligation disclosures"
+    ],
+    "notes": [
+      "gaapGrossMargin = GAAP gross profit / total revenue for the three months ended in that quarter.",
+      "backlog.next12Months is the company-disclosed percentage of remaining backlog expected to be recognized as revenue within 12 months, applied to the total backlog as of quarter-end.",
+      "cashFlow.operating for Q2 2025, Q3 2025, and Q4 2025 is derived (not directly reported): Rocket Lab's press releases show cumulative year-to-date operating cash flow for Q2 (6mo) and Q3 (9mo), and full-year for Q4/FY. Quarterly figures were computed by subtracting the prior cumulative period. Q1 2025 and Q1 2026 are directly reported 3-month figures. See cashFlowDerived flag."
+    ]
+  },
+  "past": {
+    "2026": {
+      "q1": {
+        "periodEnd": "2026-03-31",
+        "revenue": "$200.3M",
+        "revenueExact": 200348000,
+        "productRevenue": "$127.488M",
+        "productRevenueExact": 127488000,
+        "serviceRevenue": "$72.860M",
+        "serviceRevenueExact": 72860000,
+        "serviceCost": "$42.771M",
+        "serviceCostExact": 42771000,
+        "productCost": "$81.084M",
+        "productCostExact": 81084000,
+        "researchAndDevelopmentExpense": "$80.531M",
+        "researchAndDevelopmentExpenseExact": 80513000,
+        "generalAndAdminExpense": "$51.949M",
+        "generalAndAdminExpenseExact": 51949000,
+        "backlog": {
+          "total": "$2.22B",
+          "totalExact": 2219756000,
+          "next12MonthsPercent": "36%",
+          "next12Months": "$799.1M",
+          "next12MonthsExact": 799112160
+        },
+        "gaapGrossMargin": "38.2%",
+        "cashFlow": {
+          "operating": "-$50.3M",
+          "operatingExact": -50332000,
+          "cashFlowDerived": false
+        }
+      }
+    },
+    "2025": {
+      "q1": {
+        "periodEnd": "2025-03-31",
+        "revenue": "$122.6M",
+        "revenueExact": 122569000,
+        "productRevenue": "$80.804M",
+        "productRevenueExact": 80804000,
+        "serviceRevenue": "$41.765M",
+        "serviceRevenueExact": 41765000,
+        "serviceCost": "$33.453M",
+        "serviceCostExact": 33453000,
+        "productCost": "$53.869M",
+        "productCostExact": 53869000,
+        "researchAndDevelopmentExpense": "$55.109M",
+        "researchAndDevelopmentExpenseExact": 55109000,
+        "generalAndAdminExpense": "$39.326M",
+        "generalAndAdminExpenseExact": 39326000,
+        "backlog": {
+          "total": "$1.07B",
+          "totalExact": 1066946000,
+          "next12MonthsPercent": "56%",
+          "next12Months": "$597.5M",
+          "next12MonthsExact": 597489760
+        },
+        "gaapGrossMargin": "28.8%",
+        "cashFlow": {
+          "operating": "-$54.2M",
+          "operatingExact": -54225000,
+          "cashFlowDerived": false
+        }
+      },
+      "q2": {
+        "periodEnd": "2025-06-30",
+        "revenue": "$144.5M",
+        "revenueExact": 144498000,
+        "productRevenue": "$92.725M",
+        "productRevenueExact": 92725000,
+        "serviceRevenue": "$51.773M",
+        "serviceRevenueExact": 51773000,
+        "serviceCost": "$36.418M",
+        "serviceCostExact": 36418000,
+        "productCost": "$61.692M",
+        "productCostExact": 61692000,
+        "researchAndDevelopmentExpense": "$66.134M",
+        "researchAndDevelopmentExpenseExact": 66134000,
+        "generalAndAdminExpense": "$39.893M",
+        "generalAndAdminExpenseExact": 39893000,
+        "backlog": {
+          "total": "$995.4M",
+          "totalExact": 995410000,
+          "next12MonthsPercent": "58%",
+          "next12Months": "$577.3M",
+          "next12MonthsExact": 577337800
+        },
+        "gaapGrossMargin": "32.1%",
+        "cashFlow": {
+          "operating": "-$23.2M",
+          "operatingExact": -23242000,
+          "cashFlowDerived": true
+        }
+      },
+      "q3": {
+        "periodEnd": "2025-09-30",
+        "revenue": "$155.1M",
+        "revenueExact": 155080000,
+        "productRevenue": "$104.042M",
+        "productRevenueExact": 104042000,
+        "serviceRevenue": "$51.038M",
+        "serviceRevenueExact": 51038000,
+        "serviceCost": "$24.925M",
+        "serviceCostExact": 24925000,
+        "productCost": "$72.841M",
+        "productCostExact": 72841000,
+        "researchAndDevelopmentExpense": "$70.694M",
+        "researchAndDevelopmentExpenseExact": 70694000,
+        "generalAndAdminExpense": "$45.589M",
+        "generalAndAdminExpenseExact": 45589000,
+        "backlog": {
+          "total": "$1.10B",
+          "totalExact": 1095977000,
+          "next12MonthsPercent": "57%",
+          "next12Months": "$624.7M",
+          "next12MonthsExact": 624706890
+        },
+        "gaapGrossMargin": "37.0%",
+        "cashFlow": {
+          "operating": "-$23.5M",
+          "operatingExact": -23523000,
+          "cashFlowDerived": true
+        }
+      },
+      "q4": {
+        "periodEnd": "2025-12-31",
+        "revenue": "$179.7M",
+        "revenueExact": 179652000,
+        "productRevenue": "$94.046M",
+        "productRevenueExact": 94046000,
+        "serviceRevenue": "$85.606M",
+        "serviceRevenueExact": 85606000,
+        "serviceCost": "$46.974M",
+        "serviceCostExact": 46974000,
+        "productCost": "$64.446M",
+        "productCostExact": 64446000,
+        "researchAndDevelopmentExpense": "$78.779M",
+        "researchAndDevelopmentExpenseExact": 78779000,
+        "generalAndAdminExpense": "$40.495M",
+        "generalAndAdminExpenseExact": 40495000,
+        "backlog": {
+          "total": "$1.85B",
+          "totalExact": 1847322000,
+          "next12MonthsPercent": "37%",
+          "next12Months": "$683.5M",
+          "next12MonthsExact": 683509140
+        },
+        "gaapGrossMargin": "38.0%",
+        "cashFlow": {
+          "operating": "-$64.5M",
+          "operatingExact": -64531000,
+          "cashFlowDerived": true
+        }
+      }
+    }
+  },
+  "next": {
+    "quarter": "Q2 2026",
+    "revenue": {
+      "low": "$225M",
+      "high": "$240M",
+      "lowExact": 225000000,
+      "highExact": 240000000
+    },
+    "adjustedEBITDA": {
+      "description": "loss",
+      "low": "-$20M",
+      "high": "-$26M",
+      "lowExact": -20000000,
+      "highExact": -26000000
+    },
+    "gaap": {
+      "grossMargin": {
+        "low": "33%",
+        "high": "35%"
+      },
+      "operatingExpense": {
+        "low": "$138M",
+        "high": "$144M",
+        "lowExact": 138000000,
+        "highExact": 144000000
+      }
+    },
+    "nonGaap": {
+      "grossMargin": {
+        "low": "38%",
+        "high": "40%"
+      },
+      "operatingExpense": {
+        "low": "$120M",
+        "high": "$126M",
+        "lowExact": 120000000,
+        "highExact": 126000000
+      }
+    },
+    "interestIncomeNet": "$12.5M",
+    "basicWeightedAvgSharesOutstanding": "629M (incl. ~46M Series A Convertible Participating Preferred Shares)"
+  }
+}
