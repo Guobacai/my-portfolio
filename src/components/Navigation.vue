@@ -18,12 +18,17 @@ onUnmounted(() => {
 
 <template>
   <nav :class="['site-nav', { 'site-nav--scrolled': scrolled }]">
-    <a class="nav-logo" href="/">Jerry Li</a>
+    <router-link class="nav-logo" to="/">Jerry Li</router-link>
     <ul class="nav-links">
-      <li><a href="#experience">Experience</a></li>
-      <li><a href="#projects">Projects</a></li>
-      <li><a href="#skills">Skills</a></li>
-      <li><a href="#contact">Contact</a></li>
+      <li class="nav-item--dropdown">
+        <router-link to="/">Home</router-link>
+        <ul class="nav-dropdown">
+          <li><router-link to="/#experience">Experience</router-link></li>
+          <li><router-link to="/#projects">Projects</router-link></li>
+          <li><router-link to="/#skills">Skills</router-link></li>
+          <li><router-link to="/#contact">Contact</router-link></li>
+        </ul>
+      </li>
       <li><router-link to="/blogs">Blogs</router-link></li>
       <li><router-link to="/interests">Interests</router-link></li>
     </ul>
@@ -92,6 +97,59 @@ onUnmounted(() => {
 
 .nav-links a:hover::after {
   width: 100%;
+}
+
+.nav-item--dropdown {
+  position: relative;
+}
+
+.nav-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translate(-50%, -6px);
+  min-width: 160px;
+  margin-top: 0.9rem;
+  padding: 0.5rem;
+  list-style: none;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s, visibility 0.2s;
+}
+
+.nav-dropdown::before {
+  content: "";
+  position: absolute;
+  top: -0.9rem;
+  left: 0;
+  right: 0;
+  height: 0.9rem;
+}
+
+.nav-item--dropdown:hover .nav-dropdown,
+.nav-item--dropdown:focus-within .nav-dropdown {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+
+.nav-dropdown li {
+  white-space: nowrap;
+}
+
+.nav-dropdown li a {
+  display: block;
+  padding: 0.5rem 0.85rem;
+}
+
+.nav-dropdown li a::after {
+  display: none;
 }
 
 @media (max-width: 900px) {
