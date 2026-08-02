@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Methods — Vue 2 Reactivity Explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+  rel="stylesheet"
+/>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="topbar">
+  <a href="index.html" class="brand">Vue 2 Reactivity, Explained</a>
+  <a href="https://github.com/Guobacai/howtovue" class="source-link" target="_blank" rel="noopener">Source repo &#8599;</a>
+</header>
+<div class="layout">
+  <nav class="sidebar">
+    <div class="sidebar-title">Chapters</div>
+    <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="simple-case.html">A Simpler Reactivity System</a></li>
+        <li><a href="props.html">Props</a></li>
+        <li><a href="method.html" class="active">Methods</a></li>
+        <li><a href="data.html">Initialize Data</a></li>
+        <li><a href="computed.html">Computed Properties <span class="badge">extra</span></a></li>
+        <li><a href="observer.html">Observe Data</a></li>
+        <li><a href="watcher.html">Watcher</a></li>
+        <li><a href="batch-update.html">Batch Update</a></li>
+        <li><a href="shared-utils.html">Shared Utils (Appendix) <span class="badge">appendix</span></a></li>
+    </ul>
+  </nav>
+  <main class="content">
+    <div class="section-label">Chapter</div>
+    <h1 class="page-title">Methods</h1>
+    <article class="prose">
+<p>In <code>initState</code>, after <code>initProps</code>, it starts initializing the <code>methods</code>.</p>
+<pre><code class="language-js">export function initState (vm: Component) {
+  ...
+  if (opts.methods) initMethods(vm, opts.methods)
+  ...
+}
+</code></pre>
+<p>As we can see, the user-defined methods are passed as the second parameter to <code>initMethods</code>.
+The <code>initMethods</code> is also defined in the <code>core/instance/state</code>.</p>
+<pre><code class="language-js">function initMethods (vm: Component, methods: Object) {
+  const props = vm.$options.props
+  for (const key in methods) {
+    if (process.env.NODE_ENV !== &#39;production&#39;) {
+      if (typeof methods[key] !== &#39;function&#39;) {
+        warn(
+          `Method &quot;${key}&quot; has type &quot;${typeof methods[key]}&quot; in the component definition. ` +
+          `Did you reference the function correctly?`,
+          vm
+        )
+      }
+      if (props &amp;&amp; hasOwn(props, key)) {
+        warn(
+          `Method &quot;${key}&quot; has already been defined as a prop.`,
+          vm
+        )
+      }
+      if ((key in vm) &amp;&amp; isReserved(key)) {
+        warn(
+          `Method &quot;${key}&quot; conflicts with an existing Vue instance method. ` +
+          `Avoid defining component methods that start with _ or $.`
+        )
+      }
+    }
+    vm[key] = typeof methods[key] !== &#39;function&#39; ? noop : bind(methods[key], vm)
+  }
+}
+</code></pre>
+<p>Firstly, it saves user-defined <code>props</code> to the constant <code>props</code>. Then, it loops through user-defined methods.  </p>
+<ol>
+<li>If the environment isn&#39;t a production environment and the <code>method</code> isn&#39;t a function, it prints out a warning message.  </li>
+<li>If the name of <code>method</code> is duplicated with any exiting <code>prop</code>, it prints out a warning message.</li>
+<li>If the name of <code>method</code> is duplicated with any variable defined directly on <code>vm</code> or it is <a href="shared-utils.html#isresvered">reserved by Vue</a>, it prints out a warning message.</li>
+</ol>
+<p>Finally, all the methods are saved to <code>vm</code>.</p>
+<pre><code class="language-js">vm[key] = typeof methods[key] !== &#39;function&#39; ? noop : bind(methods[key], vm)
+</code></pre>
+<p>If the definition of method isn&#39;t a function, the mthod will be saved as <a href="shared-utils.html#noop">an empty function</a>. Otherwise, the method will be bound to <code>vm</code>. This is
+why it is not recommended to use arrow function unless you clearly know what context you want to use.</p>
+<p><code>initMethods</code> is pretty simple. Its main functionality is avoid have duplicated name with <code>data</code> or <code>props</code>.</p>
+
+    </article>
+  </main>
+</div>
+</body>
+</html>

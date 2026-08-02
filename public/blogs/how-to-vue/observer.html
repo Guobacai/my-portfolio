@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Observe Data — Vue 2 Reactivity Explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+  rel="stylesheet"
+/>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="topbar">
+  <a href="index.html" class="brand">Vue 2 Reactivity, Explained</a>
+  <a href="https://github.com/Guobacai/howtovue" class="source-link" target="_blank" rel="noopener">Source repo &#8599;</a>
+</header>
+<div class="layout">
+  <nav class="sidebar">
+    <div class="sidebar-title">Chapters</div>
+    <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="simple-case.html">A Simpler Reactivity System</a></li>
+        <li><a href="props.html">Props</a></li>
+        <li><a href="method.html">Methods</a></li>
+        <li><a href="data.html">Initialize Data</a></li>
+        <li><a href="computed.html">Computed Properties <span class="badge">extra</span></a></li>
+        <li><a href="observer.html" class="active">Observe Data</a></li>
+        <li><a href="watcher.html">Watcher</a></li>
+        <li><a href="batch-update.html">Batch Update</a></li>
+        <li><a href="shared-utils.html">Shared Utils (Appendix) <span class="badge">appendix</span></a></li>
+    </ul>
+  </nav>
+  <main class="content">
+    <div class="section-label">Chapter</div>
+    <h1 class="page-title">Observe Data</h1>
+    <article class="prose">
+<h2 id="the-observe-method"><a class="heading-anchor" href="#the-observe-method">#</a>The &quot;observe&quot; method</h2>
+<p>The method <code>observe</code> is defined in <code>core/observer/index</code>. Its job is creating an <code>Observer</code> on the <code>value</code>.</p>
+<pre><code class="language-js">/**
+ * Attempt to create an observer instance for a value,
+ * returns the new observer if successfully observed,
+ * or the existing observer if the value already has one.
+ */
+export function observe (value: any, asRootData: ?boolean): Observer | void {
+  if (!isObject(value) || value instanceof VNode) {
+    return
+  }
+  let ob: Observer | void
+  if (hasOwn(value, &#39;__ob__&#39;) &amp;&amp; value.__ob__ instanceof Observer) {
+    ob = value.__ob__
+  } else if (
+    shouldObserve &amp;&amp;
+    !isServerRendering() &amp;&amp;
+    (Array.isArray(value) || isPlainObject(value)) &amp;&amp;
+    Object.isExtensible(value) &amp;&amp;
+    !value._isVue
+  ) {
+    ob = new Observer(value)
+  }
+  if (asRootData &amp;&amp; ob) {
+    ob.vmCount++
+  }
+  return ob
+}
+</code></pre>
+<p>The <code>observe</code> receives two parameters <code>value</code> and <code>asRootData</code>. 
+As we explained in last chapter, in the <code>initData</code>: </p>
+<ol>
+<li>The <code>value</code> is the returned value of <code>vm.$options.data</code> function.</li>
+<li>The <code>asRootData</code> is <code>true</code>.</li>
+</ol>
+<p>There are a number of things that are not able to be turned into a reactive data:</p>
+<ol>
+<li><a target="_blank" rel="noopener" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures">Native data types</a></li>
+<li>The virtual DOM node.</li>
+</ol>
+<p>Therefore, it checks if the <code>value</code> is an object. <strong>It uses <code>isObject</code>, not <code>isPlainObject</code> which means <code>Array</code> is valid as well</strong>.
+If <code>value</code> is not an object or an instance of <code>VNode</code>, then it can&#39;t be turn to reactive, so it directly returns.  </p>
+<p>If none of above conditions are met, then it defines a variable <code>ob</code>.
+From the flow defintion, we know the <code>ob</code> should point to an instance of <code>Observer</code> class.  </p>
+<pre><code class="language-js">let ob: Observer | void
+</code></pre>
+<p>Next, it comes to a <code>if...else if</code> block.</p>
+<pre><code class="language-js">if (hasOwn(value, &#39;__ob__&#39;) &amp;&amp; value.__ob__ instanceof Observer) {
+  ob = value.__ob__
+} else if (
+  shouldObserve &amp;&amp;
+  !isServerRendering() &amp;&amp;
+  (Array.isArray(value) || isPlainObject(value)) &amp;&amp;
+  Object.isExtensible(value) &amp;&amp;
+  !value._isVue
+) {
+  ob = new Observer(value)
+}
+</code></pre>
+<p>Let&#39;s check the <code>if</code> condition first.</p>
+<pre><code class="language-js">if (hasOwn(value, &#39;__ob__&#39;) &amp;&amp; value.__ob__ instanceof Observer) {
+  ob = value.__ob__
+}
+</code></pre>
+<p>I bet you must be familar with <code>__ob__</code> since it always shows up when you <code>console.log</code> any reactive data.  </p>
+<p><img src="assets/observer_data.png" alt="console log reactive data">  </p>
+<p>For many beginners, they might have this question:  <strong>Why is it needed?</strong></p>
+<p>We will take this question through the next few chapters. When you fully understand the reactity system, this question will be answered.  </p>
+<p>The condition checks if the <code>value</code> has <code>__ob__</code> and the <code>__ob__</code> is an instance of <code>Observer</code>. If yes, it assigns the <code>value.__ob__</code>
+to variable <code>ob</code>.  As we said before, the variable <code>ob</code> should point to <code>Observer</code>. Therefore, the <code>__ob__</code> points to an <code>Observer</code> as well.
+This avoids creating <code>Observer</code> again.  </p>
+<p>If the <code>value</code> doesn&#39;t have the <code>__ob__</code>, it goes to <code>else if</code>.</p>
+<pre><code class="language-js">  } else if (
+    shouldObserve &amp;&amp;
+    !isServerRendering() &amp;&amp;
+    (Array.isArray(value) || isPlainObject(value)) &amp;&amp;
+    Object.isExtensible(value) &amp;&amp;
+    !value._isVue
+  ) {
+  ob = new Observer(value)
+}
+</code></pre>
+<p>In <code>else if</code>, it only has one line of code to execute which create a new instance of <code>Observer</code> class and assign it to <code>ob</code>.  </p>
+<p>Instead, the conditions are more important.</p>
+<ol>
+<li><code>shouldObserve</code>. This is a global variable which is created for turning on/off the reactivity system.
+If <code>shouldObserve</code> is <code>false</code>, a new <code>Observer</code> won&#39;t be attached to a new data.</li>
+<li>It is not rendered on the server which means reactivity system is only activated on Web.</li>
+<li><code>value</code> is either an array or a plain object. Remember, at the beginning of <code>observe</code>, it checks if <code>value</code> is an object.</li>
+<li><code>value</code> is <a target="_blank" rel="noopener" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/isExtensible">extensible</a>.
+This is why using <code>Object.freeze</code> can prevent an object from being reactive.</li>
+<li><code>value</code> is not Vue instance.</li>
+</ol>
+<p>The last part of <code>observe</code> is</p>
+<pre><code class="language-js">  if (asRootData &amp;&amp; ob) {
+    ob.vmCount++
+  }
+</code></pre>
+<p>In <code>initData</code>, <code>asRootData</code> is passed and its value is <code>true</code>. If <code>ob</code> has value as well, then <code>ob.vmCount</code> plus one.  </p>
+<p>At last, the <code>ob</code> is returned.</p>
+<h2 id="observer-class"><a class="heading-anchor" href="#observer-class">#</a>Observer Class</h2>
+<p>If all the conditions of <code>else if</code> are met, then it creates an instance of <code>Observer</code> class by passing the <code>value</code>.</p>
+<pre><code class="language-js">ob = new Observer(value)
+</code></pre>
+<p>The <code>Observer</code> class is defined in <code>core/observer/index</code>.</p>
+<pre><code class="language-js">/**
+ * Observer class that is attached to each observed
+ * object. Once attached, the observer converts the target
+ * object&#39;s property keys into getter/setters that
+ * collect dependencies and dispatch updates.
+ */
+export class Observer {
+  value: any;
+  dep: Dep;
+  vmCount: number; // number of vms that have this object as root $data
+
+  constructor (value: any) {
+    this.value = value
+    this.dep = new Dep()
+    this.vmCount = 0
+    def(value, &#39;__ob__&#39;, this)
+    if (Array.isArray(value)) {
+      if (hasProto) {
+        protoAugment(value, arrayMethods)
+      } else {
+        copyAugment(value, arrayMethods, arrayKeys)
+      }
+      this.observeArray(value)
+    } else {
+      this.walk(value)
+    }
+  }
+
+  /**
+   * Walk through all properties and convert them into
+   * getter/setters. This method should only be called when
+   * value type is Object.
+   */
+  walk (obj: Object) {
+    const keys = Object.keys(obj)
+    for (let i = 0; i &lt; keys.length; i++) {
+      defineReactive(obj, keys[i])
+    }
+  }
+
+  /**
+   * Observe a list of Array items.
+   */
+  observeArray (items: Array&lt;any&gt;) {
+    for (let i = 0, l = items.length; i &lt; l; i++) {
+      observe(items[i])
+    }
+  }
+}
+</code></pre>
+<p>The implementation of <code>Observer</code> class is not complex. Except the <code>constructor</code>, it only has two methods <code>walk</code> and <code>observeArray</code>.
+Let&#39;s look at the <code>constructor</code> first.</p>
+<pre><code class="language-js">export class Observer {
+  ...
+  constructor (value: any) {
+    this.value = value
+    this.dep = new Dep()
+    this.vmCount = 0
+    def(value, &#39;__ob__&#39;, this)
+    if (Array.isArray(value)) {
+      if (hasProto) {
+        protoAugment(value, arrayMethods)
+      } else {
+        copyAugment(value, arrayMethods, arrayKeys)
+      }
+      this.observeArray(value)
+    } else {
+      this.walk(value)
+    }
+  }
+  ...
+}
+</code></pre>
+<p>The <code>constructor</code> only receive one parameter - <code>value</code>.<br>At the beginning, it sets three instance varaibles.  </p>
+<ol>
+<li><code>this.value</code>: Keep the reference to the <code>value</code></li>
+<li><code>this.dep</code>: Point to an instance of <code>Dep</code> class. We will explain the <code>Dep</code> class in detail in the later chapter.</li>
+<li><code>this.vmCount</code>: The number of components who are using this observer.</li>
+</ol>
+<p>Next statement is:</p>
+<pre><code class="language-js">def(value, &#39;__ob__&#39;, this)
+</code></pre>
+<p>The explanation of <code>def</code> is <a href="shared-utils.html#def">here</a>.  </p>
+<p>The <code>__ob__</code> is defined on <code>value</code> and its value is the current instance of the <code>Observer</code> class.  </p>
+<p>Since the third parameter - <code>enumerable</code> is not passed, the <code>__ob__</code> isn&#39;t enumerable.
+Therefore, it is safe to use <code>Object.keys</code> or <code>for...in</code> to iterate the reactive data.  </p>
+<p>After defining the <code>__ob__</code>, our diagram would be:
+<img src="assets/reactivity-observe-2.png" alt="Aftert definition ob"></p>
+<p>Next, Vue has to perform differently based on whether the <code>value</code> is an <code>Object</code> or <code>Array</code>.</p>
+<pre><code class="language-js">if (Array.isArray(value)) {...} else {...}
+</code></pre>
+<p>In the method <code>observe</code>, one of the five conditions is <code>value</code> must be either an <code>Array</code> or an <code>Object</code>. So, in <code>if</code> block,
+it deals with the <code>Array</code> situation, and in <code>else</code> block, it deals with <code>Object</code> situation.  </p>
+<h3 id="turn-array-to-be-reactive"><a class="heading-anchor" href="#turn-array-to-be-reactive">#</a>Turn Array to be reactive</h3>
+<p>For <code>Object</code>, as we know, it uses <code>getter/setter</code> to interfere any read/update operation.  </p>
+<p>For <code>Array</code>, it uses the same thinking except 
+<code>Array</code> has a number of methods which could change the value of <code>Array</code>. Therefore, what <code>Array</code> needs to do is wrapping these methods.
+Let&#39;s take a look at the code.  </p>
+<pre><code class="language-js">if (Array.isArray(value)) {
+  if (hasProto) {
+    protoAugment(value, arrayMethods)
+  } else {
+    copyAugment(value, arrayMethods, arrayKeys)
+  }
+  this.observeArray(value)
+} else {
+</code></pre>
+<p>The <code>hasProto</code> checks if the environment can use <a target="_blank" rel="noopener" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/proto"><strong>proto</strong></a></p>
+<pre><code class="language-js">// can we use __proto__?
+export const hasProto = &#39;__proto__&#39; in {}
+</code></pre>
+<p>If yes, it calls <code>protoAugment</code>:</p>
+<pre><code class="language-js">/**
+ * Augment a target Object or Array by intercepting
+ * the prototype chain using __proto__
+ */
+function protoAugment (target, src: Object) {
+  /* eslint-disable no-proto */
+  target.__proto__ = src
+  /* eslint-enable no-proto */
+}
+</code></pre>
+<p>Simple. It sets the prototype of <code>target</code> to <code>src</code>.<br>If the environment can use <code>__proto__</code>, it directly sets the prototype of <code>target</code> to <code>arrayMethods</code>.
+Otherwise, it calls <code>copyAugment</code></p>
+<pre><code class="language-js">/**
+ * Augment a target Object or Array by defining
+ * hidden properties.
+ */
+/* istanbul ignore next */
+function copyAugment (target: Object, src: Object, keys: Array&lt;string&gt;) {
+  for (let i = 0, l = keys.length; i &lt; l; i++) {
+    const key = keys[i]
+    def(target, key, src[key])
+  }
+}
+</code></pre>
+<p>The <code>copyAugment</code> copies the <code>keys</code> to the <code>target</code> and the value is from <code>src</code>. So, it gets the keys from <code>arrayKeys</code> to <code>value</code>
+and the value of the <code>key</code> comes from the <code>arrayMethods</code>.  </p>
+<p>Both <code>copyAugment</code> and <code>protoAugment</code> set the <code>value</code> to use the <code>arrayMethods</code>. When the environment doesn&#39;t allow the
+<code>__proto__</code>, it directly copies those methods.  </p>
+<p>The <code>arrayKeys</code> are defined at the beginning of <code>core/observer/index</code>.</p>
+<pre><code class="language-js">const arrayKeys = Object.getOwnPropertyNames(arrayMethods)
+</code></pre>
+<p>We can see it is from the <code>arrayMethods</code> as well.  </p>
+<p>The <code>arrayMethods</code> is defined in <code>core/observer/array</code>.</p>
+<pre><code class="language-js">const arrayProto = Array.prototype
+export const arrayMethods = Object.create(arrayProto)
+</code></pre>
+<p>It is created from the prototype of <code>Array</code> - <code>Array.prototype</code>.  </p>
+<p>Next, in <code>core/observer/array</code>, it defines all the methods needs to be patched.</p>
+<pre><code class="language-js">const methodsToPatch = [
+  &#39;push&#39;,
+  &#39;pop&#39;,
+  &#39;shift&#39;,
+  &#39;unshift&#39;,
+  &#39;splice&#39;,
+  &#39;sort&#39;,
+  &#39;reverse&#39;
+]
+</code></pre>
+<p><strong>Why are these methods?</strong>   </p>
+<p>Because these methods modify the <code>Array</code> in place.  </p>
+<p>Next, these methods are patched and <code>arrayMethods</code> are re-defined by patched methods.</p>
+<pre><code class="language-js">/**
+ * Intercept mutating methods and emit events
+ */
+methodsToPatch.forEach(function (method) {
+  // cache original method
+  const original = arrayProto[method]
+  def(arrayMethods, method, function mutator (...args) {
+    const result = original.apply(this, args)
+    const ob = this.__ob__
+    let inserted
+    switch (method) {
+      case &#39;push&#39;:
+      case &#39;unshift&#39;:
+        inserted = args
+        break
+      case &#39;splice&#39;:
+        inserted = args.slice(2)
+        break
+    }
+    if (inserted) ob.observeArray(inserted)
+    // notify change
+    ob.dep.notify()
+    return result
+  })
+})
+</code></pre>
+<p>It loops through each method defined in the <code>methodsToPatch</code>. </p>
+<p>Firstly, it gets the original method from the <code>Array.prototype</code> and saves it to <code>result</code>.</p>
+<pre><code class="language-js">const ob = this.__ob__
+</code></pre>
+<p><code>this.__ob__</code> might not be easy to understand. Let&#39;s use an example to explain.</p>
+<pre><code class="language-js">const foo = [&#39;foo1&#39;];
+observe(foo);
+foo.push(&#39;test&#39;);
+</code></pre>
+<p>After <code>observe(foo)</code>, <code>foo.__ob__</code> is created and points to an observer. We have explained this.<br>When <code>push</code> is called, <code>this</code> is <code>foo</code>. Therefore, <code>ob</code> is the observer of the <code>foo</code>.  </p>
+<p>Then, it comes to a <code>switch</code> statement.</p>
+<pre><code class="language-js">let inserted
+switch (method) {
+  case &#39;push&#39;:
+  case &#39;unshift&#39;:
+    inserted = args
+    break
+  case &#39;splice&#39;:
+    inserted = args.slice(2)
+    break
+}
+</code></pre>
+<p>If there is new data added to the <code>Array</code>, this new data needs to be observed as well. Among
+<code>methodsToPatch</code>, only <code>push</code>, <code>unshift</code> and <code>splice</code> could add new data. Therefore, <code>switch</code> statement is used to get the new data from the parameter.  </p>
+<p><code>push</code> and <code>unshift</code> only receive one parameter. In case of <code>splice</code>, from the third parameter, it is the new data - <code>args.slice(2)</code>.</p>
+<pre><code class="language-js">if (inserted) ob.observeArray(inserted)
+// notify change
+ob.dep.notify()
+return result
+</code></pre>
+<p>If the <code>inserted</code> is existed, then it calls <code>observeArray</code> on the observer. Then, the <code>dep</code> of observer is notified. This will be explained in detail later.</p>
+<p>Now, we know <code>arrayMethods</code> has a bunch of patched methods which could notify the dependent when the value of array is changed.<br>However, if we just change the value through the index of <code>array</code>, how does Vue reactivity system detects the change?<br>The answer is Vue can&#39;t. That is why Vue ask to use <code>Vue.set</code> in this case.  </p>
+<p>Now, Let&#39;s get back to the constructor of <code>Observer</code> class, after <code>if (hasProto) else ...</code>, it comes to</p>
+<pre><code class="language-js">this.observeArray(value)
+</code></pre>
+<p>Finally, it calls <code>observeArray</code> to start observing the <code>Array</code>.
+It is defined on the <code>Observer</code> class:</p>
+<pre><code class="language-js">/**
+ * Observe a list of Array items.
+ */
+observeArray (items: Array&lt;any&gt;) {
+  for (let i = 0, l = items.length; i &lt; l; i++) {
+    observe(items[i])
+  }
+}
+</code></pre>
+<p>Pretty simple. It iterates the <code>value</code> and calls <code>observe</code> on each item.</p>
+<h3 id="turn-object-to-be-reactive"><a class="heading-anchor" href="#turn-object-to-be-reactive">#</a>Turn Object to be reactive</h3>
+<p>If the <code>value</code> is an object, in <code>else</code> block, it walks the <code>value</code>.</p>
+<pre><code class="language-js">  this.walk(value)
+</code></pre>
+<p><code>walk</code> is one of the two methods of <code>Observer</code> class.</p>
+<pre><code class="language-js">/**
+ * Walk through all properties and convert them into
+ * getter/setters. This method should only be called when
+ * value type is Object.
+ */
+walk (obj: Object) {
+  const keys = Object.keys(obj)
+  for (let i = 0; i &lt; keys.length; i++) {
+    defineReactive(obj, keys[i])
+  }
+}
+</code></pre>
+<p>The comment describes what <code>walk</code> does. The implementation is fairly easy.
+It gets all enumerable properties on <code>obj</code> and iterates the <code>keys</code> to <code>defineReactive</code> on each one of them.  </p>
+<p>In the section <a target="_blank" rel="noopener" href="https://vuejs.org/v2/guide/reactivity.html">&quot;Reactivity in Depth&quot;</a> of the official doc:</p>
+<blockquote>
+<p>When you pass a plain JavaScript object to a Vue instance as its data option, Vue will walk through all of its properties and convert them to getter/setters using Object.defineProperty.  </p>
+</blockquote>
+<p>This is what <code>defineReactive</code> does, let&#39;s see how it is implemented.  </p>
+<p>The <code>defineReactive</code> is defined right below the method <code>observe</code>.
+For the simplicity, I removed some code.</p>
+<pre><code class="language-js">/**
+ * Define a reactive property on an Object.
+ */
+export function defineReactive (
+  obj: Object,
+  key: string,
+  val: any,
+  customSetter?: ?Function,
+  shallow?: boolean
+) {
+  const dep = new Dep()
+
+  const property = Object.getOwnPropertyDescriptor(obj, key)
+  if (property &amp;&amp; property.configurable === false) {
+    return
+  }
+
+  // cater for pre-defined getter/setters
+  const getter = property &amp;&amp; property.get
+  const setter = property &amp;&amp; property.set
+  if ((!getter || setter) &amp;&amp; arguments.length === 2) {
+    val = obj[key]
+  }
+
+  let childOb = !shallow &amp;&amp; observe(val)
+  Object.defineProperty(obj, key, {
+    enumerable: true,
+    configurable: true,
+    get: function reactiveGetter () { ... },
+    set: function reactiveSetter (newVal) { ... }
+  })
+}
+</code></pre>
+<p><code>defineReactive</code> receives five parameters. In <code>walk</code>, it only uses the first two parameters though - <code>obj</code> and <code>key</code>.</p>
+<pre><code class="language-js">const dep = new Dep();
+</code></pre>
+<p>Last time we see <code>new Dep()</code> is in the constructor of <code>Observer</code> class. It is the observer of the <code>Object</code> or <code>Array</code>.
+Now, the <code>dep</code> is declared in the scope of the <code>defineReactive</code> and <code>defineReactive</code> is used for defining each property on the <code>obj</code>.
+Therefore, this <code>dep</code> is the observer of each property on the <code>Object</code>.  </p>
+<p><img src="assets/vue-reactivity-closure-observer.png" alt="Vue Reactivity Property Closure Scope Observer">  </p>
+<p><strong>Differences</strong>:<br>On <code>Object</code> itself, <code>__ob__</code> points to the observer.<br>On the property of <code>Object</code>, the observer is wrapped in the scope of <code>defineReactive</code>. Each property has its own <code>dep</code>.  </p>
+<p>Let&#39;s take a closer look on what is the <code>Dep</code>.  </p>
+<p>The <code>Dep</code> class is defined in <code>core/observer/dep</code>.<br><code>pushTarget</code> and <code>popTarget</code> have already explained <a href="data.html#get-the-data-of-vm-options-data">here</a>.<br>The definition of <code>Dep</code> class is pretty much the rest of this file.</p>
+<pre><code class="language-js">/**
+ * A dep is an observable that can have multiple
+ * directives subscribing to it.
+ */
+export default class Dep {
+  static target: ?Watcher;
+  id: number;
+  subs: Array&lt;Watcher&gt;;
+
+  constructor () {
+    this.id = uid++
+    this.subs = []
+  }
+
+  addSub (sub: Watcher) {
+    this.subs.push(sub)
+  }
+
+  removeSub (sub: Watcher) {
+    remove(this.subs, sub)
+  }
+
+  depend () {
+    if (Dep.target) {
+      Dep.target.addDep(this)
+    }
+  }
+
+  notify () {
+    // stabilize the subscriber list first
+    const subs = this.subs.slice()
+    if (process.env.NODE_ENV !== &#39;production&#39; &amp;&amp; !config.async) {
+      // subs aren&#39;t sorted in scheduler if not running async
+      // we need to sort them now to make sure they fire in correct
+      // order
+      subs.sort((a, b) =&gt; a.id - b.id)
+    }
+    for (let i = 0, l = subs.length; i &lt; l; i++) {
+      subs[i].update()
+    }
+  }
+}
+</code></pre>
+<p>Let&#39;s ignore the four methods now. They will be explained when we explain the <code>getter/setter</code>.  </p>
+<p><code>id</code> is a number. In the <code>constructor</code>, the <code>id</code> will be initialized as a unique number.<br><code>sub</code> is an array of <code>Wachter</code>. In the <code>constrcutor</code>, it is initialized as an empty array.    </p>
+<p>The <code>new Dep()</code> is done, let&#39;s get back to <code>defineReactive</code>.</p>
+<pre><code class="language-js">export function defineReactive (
+  obj: Object,
+  key: string,
+  val: any,
+  customSetter?: ?Function,
+  shallow?: boolean
+) {
+  ...
+  const property = Object.getOwnPropertyDescriptor(obj, key)
+  if (property &amp;&amp; property.configurable === false) {
+    return
+  }
+
+  // cater for pre-defined getter/setters
+  const getter = property &amp;&amp; property.get
+  const setter = property &amp;&amp; property.set
+  ...
+}
+</code></pre>
+<p>Firstly, it gets the descriptor of the <code>obj[key]</code>.<br>If <code>obj[key]</code> has the descriptor and <code>configurable</code> is false, then it directly returns.
+Because, if the descriptor is not configurable, then <code>getter/setter</code> can not be rewritten.  </p>
+<p>It is very possible that developer already defines its own <code>getter/setter</code> on <code>obj[key]</code>.
+For this reason, it needs to save reference to possible pre-defined <code>setter/getter</code>.  </p>
+<p>The next part would be a little confusing.</p>
+<pre><code class="language-js">if ((!getter || setter) &amp;&amp; arguments.length === 2) {
+  val = obj[key]
+}
+let childOb = !shallow &amp;&amp; observe(val)
+</code></pre>
+<p>To understand this <code>if</code> condition, we need to trace back some history.  </p>
+<p>It was originally added to solve issue <a target="_blank" rel="noopener" href="https://github.com/vuejs/vue/issues/7280">#7280</a>.
+Before the fix of this issue, the <code>definedReactive</code> is called with third parameter in the <code>walk</code>.</p>
+<pre><code class="language-js">walk (obj: Object) {
+  const keys = Object.keys(obj)
+  for (let i = 0; i &lt; keys.length; i++) {
+    defineReactive(obj, keys[i], obj[keys[i]]) // &lt;== Here, the third parameter is the val.
+  }
+}
+</code></pre>
+<p>Therefore, if the property has a pre-defiend <code>getter</code>, the <code>getter</code> will be called when that property is defined as reactive.
+Since, the definition of the <code>getter</code> is unpredicatable, it could be a very time consuming operation. Developer
+may want to call the <code>getter</code> explictly. This is what issue #7280 argues.  </p>
+<p>The solution is getting the value of <code>obj.key</code> inside of <code>defineReactive</code> when <code>obj.key</code> doesn&#39;t have the <code>getter</code>
+and the <code>arguments</code> of <code>defineReactive</code> only has two parameters since the third is <code>val</code>.</p>
+<pre><code class="language-js">if (!getter &amp;&amp; arguments.length === 2) {
+  val = obj[key]
+}
+let childOb = !shallow &amp;&amp; observe(val)
+</code></pre>
+<p>With this implementation, as long as the property has <code>getter</code>, the <code>val</code> won&#39;t be turned into reactive since the <code>observe</code> is no-op.
+However, if a property with both <code>getter/setter</code> defined, it becomes asymmetry.  </p>
+<p>When the reactivity is initialized, since the <code>getter</code> is not called, its value won&#39;t be reactive. As a result, whenever the property
+is set to a new value, the new value is observed inside of <code>settter</code> and turned to reactive. This is the issue <a target="_blank" rel="noopener" href="https://github.com/vuejs/vue/pull/7828">#7828</a>.  </p>
+<p>To solve this inconsistent behavior, the reporter argues that when both <code>getter/setter</code> are defined, it should get the value just like before #7280. This is why the condition becomes <code>(!getter || setter)</code>.</p>
+<pre><code class="language-js">let childOb = !shallow &amp;&amp; observe(val)
+</code></pre>
+<p><code>shallow</code> is the last parameter of the <code>defineReactive</code>. In <code>walk</code>, its value is <code>undefined</code>. Therefore, <code>observe(val)</code> is called and <code>val</code>
+is turned to reactive recursively. The result is assigned to <code>childOb</code>.</p>
+<pre><code class="language-js">export function defineReactive (
+  obj: Object,
+  key: string,
+  val: any,
+  customSetter?: ?Function,
+  shallow?: boolean
+) {
+  ...
+  Object.defineProperty(obj, key, {
+    enumerable: true,
+    configurable: true,
+    get: function reactiveGetter () {
+      ...
+    },
+    set: function reactiveSetter (newVal) {
+      ...
+    }
+  })
+  ...
+}
+</code></pre>
+<p>All the properties are defined as enumerable and configurable. This is safe because:</p>
+<ol>
+<li>In <code>walk</code>, it only iterates the enumerable properties.</li>
+<li>If the property isn&#39;t configurable, the <code>defineReactive</code> returns at beginning.</li>
+</ol>
+<p>The <code>getter/setter</code> are defined as <code>reactiveGetter</code> and <code>reactiveSetter</code>.  </p>
+<p>The <code>defineReactive</code> is done and the whole <code>observe</code> is finsihed as well.
+You might be curious why we didn&#39;t talk about the actual implementation of <code>reactiveGetter</code> and <code>reactiveSetter</code>.
+Because, without introducing the <code>watcher</code>, it would be confusing.  </p>
+<p>By far, it only sets up the necessary infrastructure on <code>data</code> so that the <code>watcher</code> can watch and detect the change.
+Without the <code>Observer</code> and <code>dep</code>, the <code>watcher</code> won&#39;t work. This could be considered as half work of reactivity.  </p>
+<p>In the next chapter, we will introduce the other half of reactivity - <code>watcher</code>.</p>
+
+    </article>
+  </main>
+</div>
+</body>
+</html>

@@ -24,6 +24,7 @@ onUnmounted(() => {
       <li><a href="#projects">Projects</a></li>
       <li><a href="#skills">Skills</a></li>
       <li><a href="#contact">Contact</a></li>
+      <li><router-link to="/blogs">Blogs</router-link></li>
       <li><router-link to="/interests">Interests</router-link></li>
     </ul>
   </nav>

@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node -e ' *)",
+      "Bash(which google-chrome *)",
+      "Read(//Applications/**)",
+      "Bash(\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\" --headless --disable-gpu --screenshot=/private/tmp/claude-502/-Users-momo-long-Devs-momo-website/1e3342b1-39f0-4d3c-a620-9d1ccd3b6edd/scratchpad/index.png --window-size=1400,1000 http://localhost:8899/index.html)",
+      "Bash(\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\" --headless --disable-gpu --screenshot=/private/tmp/claude-502/-Users-momo-long-Devs-momo-website/1e3342b1-39f0-4d3c-a620-9d1ccd3b6edd/scratchpad/observer.png --window-size=1400,1200 http://localhost:8899/observer.html#observer-class)"
+    ]
+  }
+}

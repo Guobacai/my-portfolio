@@ -4,6 +4,7 @@ import App from './App.vue'
 import Home from './pages/Home.vue';
 import Interests from './pages/Interests.vue';
 import RocketLab from './pages/interests/RocketLab.vue';
+import Blogs from './pages/Blogs.vue';
 import { Amplify } from 'aws-amplify'
 import awsmobile from './aws-exports.js'
 import './style.css'
@@ -22,6 +23,10 @@ const routes = [
   {
     path: '/interests/investment/rocketlab',
     component: RocketLab
+  },
+  {
+    path: '/blogs',
+    component: Blogs
   },
   {
     path: '/:pathMatch(.*)*',

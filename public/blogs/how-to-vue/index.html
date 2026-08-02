@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Mystery of Reactivity — Vue 2 Reactivity Explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+  rel="stylesheet"
+/>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="topbar">
+  <a href="index.html" class="brand">Vue 2 Reactivity, Explained</a>
+  <a href="https://github.com/Guobacai/howtovue" class="source-link" target="_blank" rel="noopener">Source repo &#8599;</a>
+</header>
+<div class="layout">
+  <nav class="sidebar">
+    <div class="sidebar-title">Chapters</div>
+    <ul>
+        <li><a href="index.html" class="active">Overview</a></li>
+        <li><a href="simple-case.html">A Simpler Reactivity System</a></li>
+        <li><a href="props.html">Props</a></li>
+        <li><a href="method.html">Methods</a></li>
+        <li><a href="data.html">Initialize Data</a></li>
+        <li><a href="computed.html">Computed Properties <span class="badge">extra</span></a></li>
+        <li><a href="observer.html">Observe Data</a></li>
+        <li><a href="watcher.html">Watcher</a></li>
+        <li><a href="batch-update.html">Batch Update</a></li>
+        <li><a href="shared-utils.html">Shared Utils (Appendix) <span class="badge">appendix</span></a></li>
+    </ul>
+  </nav>
+  <main class="content">
+    <div class="section-label">Overview</div>
+    <h1 class="page-title">The Mystery of Reactivity</h1>
+    <article class="prose">
+<p>It is not exaggerated to say the <em>Reactivity System</em> is most amazing part of the Vue. It helps developer to focus on the states instead of how to render the view. The state management has never been easy like this.  </p>
+<p>As Vue doc describes:</p>
+<blockquote>
+<p>The unobtrusive reactivity system makes state management simple and intuitive.</p>
+</blockquote>
+<p>Therefore, for every Vue developer, it is crucial to understand how the <em>Reactivity System</em> works. In this chapter, we are going to focus on explaining how the <em>Reactivity System</em> works internally.</p>
+<p><img src="assets/vue-reactivity.png" alt="Vue Reactivity System"></p>
+<p>This is the image used by Vue doc to describe how reactivity works. You can ignore the <code>Component Render Function</code> and <code>Virtual Dom Tree</code> in this charpter. Both will be explained in the next chapter.
+According to the image of the &quot;Reactivity in Depth&quot; to introduce each part.</p>
+<p>The Vue document talks about the basic idea how the whole system works, but leaves a lot of details in blank. To understand these details might help you answer a lot of questions and issues encountered in your daily work.   </p>
+<p>In this charpter, we will answer:</p>
+<ol>
+<li>What are the essential parts of the <em>Reactivity System</em>?</li>
+<li>How the Vue turn the <code>options.data</code> into reactive data?</li>
+<li>What is the watcher?</li>
+<li>How does the watcher respond to the change?</li>
+</ol>
+
+    </article>
+  </main>
+</div>
+</body>
+</html>

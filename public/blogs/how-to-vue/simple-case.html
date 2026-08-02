@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>A Simpler Reactivity System — Vue 2 Reactivity Explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+  rel="stylesheet"
+/>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="topbar">
+  <a href="index.html" class="brand">Vue 2 Reactivity, Explained</a>
+  <a href="https://github.com/Guobacai/howtovue" class="source-link" target="_blank" rel="noopener">Source repo &#8599;</a>
+</header>
+<div class="layout">
+  <nav class="sidebar">
+    <div class="sidebar-title">Chapters</div>
+    <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="simple-case.html" class="active">A Simpler Reactivity System</a></li>
+        <li><a href="props.html">Props</a></li>
+        <li><a href="method.html">Methods</a></li>
+        <li><a href="data.html">Initialize Data</a></li>
+        <li><a href="computed.html">Computed Properties <span class="badge">extra</span></a></li>
+        <li><a href="observer.html">Observe Data</a></li>
+        <li><a href="watcher.html">Watcher</a></li>
+        <li><a href="batch-update.html">Batch Update</a></li>
+        <li><a href="shared-utils.html">Shared Utils (Appendix) <span class="badge">appendix</span></a></li>
+    </ul>
+  </nav>
+  <main class="content">
+    <div class="section-label">Chapter</div>
+    <h1 class="page-title">A Simpler Reactivity System</h1>
+    <article class="prose">
+<p>The reactivity system implements <a target="_blank" rel="noopener" href="https://en.wikipedia.org/wiki/Observer_pattern">Observer Pattern</a>.  </p>
+<p>Let&#39;s take a look at a simple use case.</p>
+<p>Assuming we want to prints out the user&#39;s address whenever the address is changed.</p>
+<pre><code class="language-js">user = {
+  address: &#39;1 main street&#39;
+};
+
+function printUserAddress() {
+  console.log(&#39;Address: &#39;, user.address);
+}
+</code></pre>
+<p>Whenever the <code>user.address</code> is changed, function <code>printUserAddress</code> should be called.<br>In Vue, we could watch <code>user.address</code> and pass function <code>printUserAddress</code> as the callback.</p>
+<pre><code class="language-js">it.watch(user, &#39;address&#39; printUserAddress);
+</code></pre>
+<p>To achieve this, we need to finish the followings:</p>
+<ol>
+<li><code>it</code> will get notification when <code>user.address</code> is changed.</li>
+<li>When the <code>user.address</code> is really changed, then <code>it</code> should call callback <code>priintUserAddress</code>.</li>
+</ol>
+<h2 id="detect-the-change-on-subject"><a class="heading-anchor" href="#detect-the-change-on-subject">#</a>Detect the change on subject.</h2>
+<p>In above example, according to <code>Observer Pattern</code>, the subject is <code>user.address</code>. And, the <code>Observer</code> is <code>it</code>.
+The <code>Observer</code> is also called the dependent of the subject.  </p>
+<p>Therefore, to collect the dependents, we must know where is <code>user.address</code> used. How can we know it?  </p>
+<p>Luckily, for an object, the Javascropt offers the <code>getter/setter</code> to any property of the object.
+Through wrapping the <code>getter/setter</code>, we could collect the depedent when the subject is read and notify
+the dependent when the value of the subject is changed.</p>
+<pre><code class="language-js">const deps = [];
+
+// This class represents a dependent.
+class Dep {};
+
+function defineReactiveUserAddress() {
+  Object.defineProperty(user, &#39;address&#39;, {
+    ...
+    getter() {
+      // Initializing the dependent instance.
+      dependent = new Dep();
+      // collecting the dependent here.
+      deps.push(dependent);
+      return this[&#39;address&#39;];
+    }
+  });
+}
+</code></pre>
+<p>When and only when the property <code>address</code> is read, an instance of <code>Dep</code> is push to the list of <code>deps</code>.
+Collecting the dependent is done.  </p>
+<h2 id="notify-the-dependent-when-the-subject-is-changed"><a class="heading-anchor" href="#notify-the-dependent-when-the-subject-is-changed">#</a>Notify the dependent when the subject is changed.</h2>
+<p>On the other side, the <em>Reactivity System</em> needs to respond to the change of <code>user.address</code>.
+We could achieve this by using the <code>setter</code>.</p>
+<pre><code class="language-js">const deps = [];
+
+// This represents a dependent.
+class Dep {
+  notify() {
+    printUserAddress();
+  }
+};
+
+function defineReactiveUserAddress() {
+  Object.defineProperty(user, &#39;address&#39;, {
+    ...
+    getter() {
+      // Initializing the dependent instance.
+      dependent = new Dep();
+      // collecting the dependent here.
+      deps.push(dependent);
+      return this[&#39;address&#39;];
+    },
+    setter(value) {
+      if (this.address !== value) {
+        // update to the new value.
+        this.address = value;
+        // This eventually calls printUserAddress();
+        deps[0].notify();
+      }
+    }
+  });
+}
+</code></pre>
+<p>So far, this simple <em>Reactivity System</em> is able to collect the dependents and is aware of the change of subject.
+But, the <code>printUserAddress</code> is hardcoded in the <code>dep.notify()</code> which is not practical. We could create a <code>watcher</code> to solve this issue:</p>
+<pre><code class="language-js">// The global watcher.
+let watcher;
+
+// This represents a dependent.
+class Dep {
+  notify() {
+    watcher.do();
+  }
+
+  depend() {}
+};
+
+// A watcher watches the change of one or more dependents.
+class Watcher {
+  constructor(callback) {
+    this.callback = callback;
+  },
+
+  do() {
+    this.callback();
+  }
+}
+
+function defineReactiveUserAddress() {
+  const dep = new Dep();
+
+  Object.defineProperty(user, &#39;address&#39;, {
+    ...
+    getter() {
+      // collecting the dependents here.
+      dep.depend(watcher);
+      return this[&#39;address&#39;];
+    },
+    setter(value) {
+      if (this.address !== value) {
+        this.address = value;
+        // This eventually calls printUserAddress();
+        dep.notify();
+      }
+    }
+  });
+}
+
+// Create a new instance of watcher
+function watch(obj, prop, callback) {
+  watcher = new Watcher(callback);
+}
+</code></pre>
+<h2 id="other-issues"><a class="heading-anchor" href="#other-issues">#</a>Other issues</h2>
+<p>There are also many other issues embedded in above code including, but not limit to, the following:</p>
+<ol>
+<li>What if the value of the <code>user.address</code> is an object, not a native value?</li>
+<li>How does the callback avoid being called for duplicated times?</li>
+<li>How to handle in case the subject is an <code>Array</code>.</li>
+</ol>
+<p>We will walk through how the Vue solves above challenges in the following sections.</p>
+<p>In addition to the <code>Reactivity System</code>, we will also address the <code>props</code> and <code>computed properties</code>.
+Both are frequently used in our daily work. I am sure, after reading these sections, you will have 
+much better understanding on how they work.</p>
+
+    </article>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Props — Vue 2 Reactivity Explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+  rel="stylesheet"
+/>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="topbar">
+  <a href="index.html" class="brand">Vue 2 Reactivity, Explained</a>
+  <a href="https://github.com/Guobacai/howtovue" class="source-link" target="_blank" rel="noopener">Source repo &#8599;</a>
+</header>
+<div class="layout">
+  <nav class="sidebar">
+    <div class="sidebar-title">Chapters</div>
+    <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="simple-case.html">A Simpler Reactivity System</a></li>
+        <li><a href="props.html" class="active">Props</a></li>
+        <li><a href="method.html">Methods</a></li>
+        <li><a href="data.html">Initialize Data</a></li>
+        <li><a href="computed.html">Computed Properties <span class="badge">extra</span></a></li>
+        <li><a href="observer.html">Observe Data</a></li>
+        <li><a href="watcher.html">Watcher</a></li>
+        <li><a href="batch-update.html">Batch Update</a></li>
+        <li><a href="shared-utils.html">Shared Utils (Appendix) <span class="badge">appendix</span></a></li>
+    </ul>
+  </nav>
+  <main class="content">
+    <div class="section-label">Chapter</div>
+    <h1 class="page-title">Props</h1>
+    <article class="prose">
+<p>A common interview question of the Vue is</p>
+<blockquote>
+<p>What is the difference between Props and Data?</p>
+</blockquote>
+<p>If you search the google, most of the articles would tell you that they have different resposibility like
+this <a target="_blank" rel="noopener" href="https://stackoverflow.com/questions/35548434/component-data-vs-its-props-in-vuejs">one</a>.
+Some articles will also tell you both are reactive.  </p>
+<p>All the above answers are correct. However, from technical perspective, <code>props</code> is different from the <code>data</code>
+in terms of whether turning its value into reactive <em>recursively</em>.  </p>
+<p>To understand this answer, we need to first understand how the <code>props</code> is iniitalized.</p>
+<p>Do you still remember the <code>initState</code> in the <code>init</code> function?<br>Let&#39;s take a look what it does. The <code>initState</code> is deined in the <code>core/instance/state.js</code>.</p>
+<pre><code class="language-js">export function initState (vm: Component) {
+  vm._watchers = []
+  const opts = vm.$options
+  if (opts.props) initProps(vm, opts.props)
+  if (opts.methods) initMethods(vm, opts.methods)
+  if (opts.data) {
+    initData(vm)
+  } else {
+    observe(vm._data = {}, true /* asRootData */)
+  }
+  if (opts.computed) initComputed(vm, opts.computed)
+  if (opts.watch &amp;&amp; opts.watch !== nativeWatch) {
+    initWatch(vm, opts.watch)
+  }
+}
+</code></pre>
+<p>Firstly, it initializes the <code>_watchers</code> with an empty array. This <code>_watchers</code> saves all <code>watchers</code>.  </p>
+<p>Then, <code>initState</code> will initialize different options by the following sequence:</p>
+<ul>
+<li>Props</li>
+<li>Methods</li>
+<li>Data</li>
+<li>Computed</li>
+<li>Watch</li>
+</ul>
+<p>This section only covers the <code>props</code> and <code>methods</code>. For the rest, each would be worth to use a full section to discuss.  </p>
+<h2 id="initialize-the-props"><a class="heading-anchor" href="#initialize-the-props">#</a>Initialize the props</h2>
+<p>Let&#39;s take a look at the <code>props</code> first.<br>The <code>initProp</code> is defined right below the <code>initState</code>. It accepts two parameters.
+The first one is the component instance. The second one the definitions of <code>props</code>.</p>
+<pre><code class="language-js">function initProps (vm: Component, propsOptions: Object) {
+  const propsData = vm.$options.propsData || {}
+  const props = vm._props = {}
+  // cache prop keys so that future props updates can iterate using Array
+  // instead of dynamic object key enumeration.
+  const keys = vm.$options._propKeys = []
+  const isRoot = !vm.$parent
+  // root instance props should be converted
+  if (!isRoot) {
+    toggleObserving(false)
+  }
+  for (const key in propsOptions) {
+    keys.push(key)
+    const value = validateProp(key, propsOptions, propsData, vm)
+    // No matter what, down the road, it calls the `defineReactive`.
+    defineReactive(props, key, value)
+    // static props are already proxied on the component&#39;s prototype
+    // during Vue.extend(). We only need to proxy props defined at
+    // instantiation here.
+    if (!(key in vm)) {
+      proxy(vm, `_props`, key)
+    }
+  }
+  toggleObserving(true)
+}
+</code></pre>
+<p>To make it easier to understand, one <code>if</code> block in the <code>for</code> loop is removed. Because, the <code>if</code> block only prints out some warning message in the DEV enviroment. Eventually, both <code>if</code> and <code>else</code> call <code>defineReactive</code>.</p>
+<p>At the beginning, the <code>initProp</code> initializes three variables on the <code>vm</code>  </p>
+<ul>
+<li><code>propsData</code> is initialized as an object. Not only is it defined as a local variable, but also is deinfed on the <code>vm.$options</code>. So, any change to local variable <code>propsData</code> would also change the <code>vm.$options.propsData</code>.
+The <a target="_blank" rel="noopener" href="https://vuejs.org/v2/api/#propsData"><code>propsData</code></a> is exposed to developer.</li>
+<li><code>_props</code> is initialized as an object. Same as <code>propsData</code>, any change to local variable <code>props</code> would be made on <code>vm._props</code> as well. </li>
+<li><code>_propsKey</code> is initialized as an array.  </li>
+<li><code>isRoot</code> is set to <code>true</code> when <code>vm.$parent</code> is <code>false</code>.</li>
+</ul>
+<p>When the current <code>vm</code> is a children instance, it calls <code>toggleObserving</code>.  </p>
+<pre><code class="language-js">  // root instance props should be converted
+  if (!isRoot) {
+    toggleObserving(false)
+  }
+</code></pre>
+<p>We will talk about this in the later section.
+Right now, you could understand this function as key to turn on/off the <code>Reactivity System</code>.
+If the component isn&#39;t the root component, the <code>Reactivity System</code> is turn off. Then, why do many people say the <code>props</code> is reactive? 
+Ok. Be patient and continue to read.  </p>
+<p>Next, it comes to a <code>for</code> loop.  </p>
+<pre><code class="language-js">  for (const key in propsOptions) {
+    keys.push(key)
+    const value = validateProp(key, propsOptions, propsData, vm)
+    ...
+  }
+</code></pre>
+<p>For each prop, it pushes the key to the <code>keys</code>.</p>
+<pre><code class="language-js">  // cache prop keys so that future props updates can iterate using Array
+  // instead of dynamic object key enumeration.
+  const keys = vm.$options._propKeys = []
+</code></pre>
+<p>Since the <code>keys</code> points to <code>vm.$options._propKeys</code>, it actually saves all the keys of props to <code>vm.$options._propKeys</code>.  </p>
+<p>Then, it calls the <code>validateProp</code> to validate the prop definition.  </p>
+<h2 id="validate-props"><a class="heading-anchor" href="#validate-props">#</a>Validate Props</h2>
+<p>The <code>validateProp</code> is defined in the <code>/core/utils/props.js</code>.  </p>
+<pre><code class="language-js">export function validateProp (
+  key: string,
+  propOptions: Object,
+  propsData: Object,
+  vm?: Component
+): any {
+  const prop = propOptions[key]
+  const absent = !hasOwn(propsData, key)
+  let value = propsData[key]
+  // boolean casting
+  const booleanIndex = getTypeIndex(Boolean, prop.type)
+  if (booleanIndex &gt; -1) {
+    if (absent &amp;&amp; !hasOwn(prop, &#39;default&#39;)) {
+      value = false
+    } else if (value === &#39;&#39; || value === hyphenate(key)) {
+      // only cast empty string / same name to boolean if
+      // boolean has higher priority
+      const stringIndex = getTypeIndex(String, prop.type)
+      if (stringIndex &lt; 0 || booleanIndex &lt; stringIndex) {
+        value = true
+      }
+    }
+  }
+  // check default value
+  if (value === undefined) {
+    value = getPropDefaultValue(vm, prop, key)
+    // since the default value is a fresh copy,
+    // make sure to observe it.
+    const prevShouldObserve = shouldObserve
+    toggleObserving(true)
+    observe(value)
+    toggleObserving(prevShouldObserve)
+  }
+  if (
+    process.env.NODE_ENV !== &#39;production&#39; &amp;&amp;
+    // skip validation for weex recycle-list child component props
+    !(__WEEX__ &amp;&amp; isObject(value) &amp;&amp; (&#39;@binding&#39; in value))
+  ) {
+    assertProp(prop, key, value, vm, absent)
+  }
+  return value
+}
+</code></pre>
+<p><code>validateProp</code> is a little bit long. We will exmain it part by part. Let&#39;s take a look at the first part.</p>
+<pre><code class="language-js">  const prop = propOptions[key]
+  const absent = !hasOwn(propsData, key)
+  let value = propsData[key]
+</code></pre>
+<p>The definition of the <code>prop</code> is retrieved from <code>propOptions</code> which is the second parameter of the <code>initProps</code>.<br>Then, it checks if the <code>prop</code> has any value passed. If there is not, then the variable <code>absent</code> is <code>true</code>.<br>Lastly, the value of <code>prop</code> is retrieved from <code>propsData</code>.</p>
+<h3 id="boolean-casting"><a class="heading-anchor" href="#boolean-casting">#</a>Boolean Casting</h3>
+<p>A prop could be defiend as both <code>String</code> and <code>Boolean</code>.</p>
+<pre><code class="language-js">export defaut {
+  name: &#39;Foo&#39;,
+  props: {
+    isChecked: [String, Boolean]
+  }
+};
+</code></pre>
+<p>When using above component <code>Foo</code> as the following ways:</p>
+<pre><code class="language-vue">// Using the Boolean prop as an attribute.
+&lt;Foo isChecked&gt;
+// Binding the Boolean prop with empty string.
+&lt;Foo :isChecked=&quot;&#39;&#39;&quot;&gt;
+</code></pre>
+<p>Vue has no way to know wheher <code>isChecked</code> should be a <code>Boolean</code> or <code>String</code>.<br>To solve this issue, Vue has to cast the <code>isChecked</code> to <code>Boolean</code> value only if the <code>Boolean</code> is defined before the <code>String</code>.  </p>
+<p>This what the next code does:</p>
+<pre><code class="language-js">// boolean casting
+const booleanIndex = getTypeIndex(Boolean, prop.type)
+if (booleanIndex &gt; -1) {
+  if (absent &amp;&amp; !hasOwn(prop, &#39;default&#39;)) {
+    value = false
+  } else if (value === &#39;&#39; || value === hyphenate(key)) {
+    // only cast empty string / same name to boolean if
+    // boolean has higher priority
+    const stringIndex = getTypeIndex(String, prop.type)
+    if (stringIndex &lt; 0 || booleanIndex &lt; stringIndex) {
+      value = true
+    }
+  }
+}
+</code></pre>
+<p>The <code>getTypeIndex</code> is similar to the <code>Array.prototype.findIndex</code>.<br>If the specific type existed in the <code>prop.type</code>, then it returns the index. Otherwise, it returns the <code>-1</code>.  </p>
+<pre><code class="language-js">function getTypeIndex (type, expectedTypes): number {
+  if (!Array.isArray(expectedTypes)) {
+    return isSameType(expectedTypes, type) ? 0 : -1
+  }
+  for (let i = 0, len = expectedTypes.length; i &lt; len; i++) {
+    if (isSameType(expectedTypes[i], type)) {
+      return i
+    }
+  }
+  return -1
+}
+</code></pre>
+<p>If the <code>expectedTypes</code> isn&#39;t an <code>Array</code>, then check if <code>expectedTypes</code> is same to <code>type</code>. Otherwise, it iterates the <code>expectedTypes</code> and compare each item with <code>type</code>.
+If none of the item in <code>expectedTypes</code> matches the <code>type</code>, then it returns <code>-1</code>.<br><code>isSameType</code> is defined right above <code>getTypeIndex</code>.</p>
+<pre><code class="language-js">function isSameType (a, b) {
+  return getType(a) === getType(b)
+}
+</code></pre>
+<p><code>isSameType</code> is simple. It just compares the type of <code>a</code> and <code>b</code>. The <code>getType</code> is defined above the <code>isSameType</code>.</p>
+<pre><code class="language-js">/**
+ * Use function string name to check built-in types,
+ * because a simple equality check will fail when running
+ * across different vms / iframes.
+ */
+function getType (fn) {
+  const match = fn &amp;&amp; fn.toString().match(/^\s*function (\w+)/)
+  return match ? match[1] : &#39;&#39;
+}
+</code></pre>
+<p>The regular expression <code>/^\s*function (\w+)/</code> captures the function name as the first group.<br>For example, </p>
+<pre><code class="language-js">getType(String);
+</code></pre>
+<p>The result of <code>String.toString()</code> is <code>function String() {...}</code> and the first group is <code>String</code>.
+In case you need to define certain <code>prop</code> to be some custmoized class/object, as long as its <code>toString</code>
+returns the same function name, it is considered as the same type <code>prop</code>.  </p>
+<p>If the type definition of <code>prop</code> has <code>Boolean</code>, then it gets into the <code>if</code> block.</p>
+<pre><code class="language-js">if (absent &amp;&amp; !hasOwn(prop, &#39;default&#39;)) {
+  value = false
+} else if () {...}
+</code></pre>
+<p>If the value of the <code>prop</code> is not passed and the <code>default</code> value is not defined, then the value of the <code>prop</code> is set to <code>false</code>. 
+Here is the <a href="shared-utils.html#hyphenate">explaination</a> of <code>hypenate</code>.  </p>
+<pre><code class="language-js">else if (value === &#39;&#39; || value === hyphenate(key)) {
+  // only cast empty string / same name to boolean if
+  // boolean has higher priority
+  const stringIndex = getTypeIndex(String, prop.type)
+  if (stringIndex &lt; 0 || booleanIndex &lt; stringIndex) {
+    value = true
+}
+</code></pre>
+<p>If the value of <code>prop</code> is an empty string, or the value equals to the hyphenated <code>prop</code> name, then it gets into the <code>else...if</code> block.<br>It gets the index of <code>String</code> in the type of <code>prop</code>. If the <code>String</code> is not defined in the type of <code>prop</code> or if the <code>Boolean</code> is
+defined before the <code>String</code> in the type <code>prop</code>, then it set the <code>value</code> to <code>true</code>.
+For example:</p>
+<pre><code class="language-vue">&lt;script&gt;
+  export default {
+    name: &#39;foo&#39;,
+    prop: {
+      isDisabled: {
+        type: [Boolean, String]
+      }
+    }
+  }
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;Foo is-disabled = &#39;&#39;&gt;&lt;/Foo&gt;
+&lt;/template&gt;
+</code></pre>
+<p>In above example, the value of <code>isDisabled</code> is <code>true</code>. If the position of <code>Boolean</code> and <code>String</code> is switched, then, the value of <code>isDisabled</code> should be an empty string.</p>
+<h3 id="default-value-of-prop"><a class="heading-anchor" href="#default-value-of-prop">#</a>Default value of prop</h3>
+<pre><code class="language-js">if (value === undefined) {
+  value = getPropDefaultValue(vm, prop, key)
+  ...
+}
+</code></pre>
+<p>If the value of a <code>prop</code> is <code>undefined</code> which means the value of this <code>prop</code> isn&#39;t passed, then it calls <code>getPropDefaultValue</code>.
+The <code>getPropDefaultValue</code> is defined right below <code>validateProp</code>.  </p>
+<pre><code class="language-js">/**
+ * Get the default value of a prop.
+ */
+function getPropDefaultValue (vm: ?Component, prop: PropOptions, key: string): any {
+  // no default, return undefined
+  if (!hasOwn(prop, &#39;default&#39;)) {
+    return undefined
+  }
+  const def = prop.default
+  // warn against non-factory defaults for Object &amp; Array
+  if (process.env.NODE_ENV !== &#39;production&#39; &amp;&amp; isObject(def)) {
+    warn(
+      &#39;Invalid default value for prop &quot;&#39; + key + &#39;&quot;: &#39; +
+      &#39;Props with type Object/Array must use a factory function &#39; +
+      &#39;to return the default value.&#39;,
+      vm
+    )
+  }
+  // the raw prop value was also undefined from previous render,
+  // return previous default value to avoid unnecessary watcher trigger
+  if (vm &amp;&amp; vm.$options.propsData &amp;&amp;
+    vm.$options.propsData[key] === undefined &amp;&amp;
+    vm._props[key] !== undefined
+  ) {
+    return vm._props[key]
+  }
+  // call factory function for non-Function types
+  // a value is Function if its prototype is function even across different execution context
+  return typeof def === &#39;function&#39; &amp;&amp; getType(prop.type) !== &#39;Function&#39;
+    ? def.call(vm)
+    : def
+}
+</code></pre>
+<ol>
+<li>It checks whether the <code>default</code> is defined. If not, it directly returns <code>undefined</code>.</li>
+</ol>
+<pre><code class="language-js">if (!hasOwn(prop, &#39;default&#39;)) {
+  return undefined
+}
+</code></pre>
+<ol start="2">
+<li>It checks if the default value of <code>Array</code> or <code>Object</code> is defined as a function.</li>
+</ol>
+<pre><code class="language-js">const def = prop.default
+// warn against non-factory defaults for Object &amp; Array
+if (process.env.NODE_ENV !== &#39;production&#39; &amp;&amp; isObject(def)) {
+  warn(
+    &#39;Invalid default value for prop &quot;&#39; + key + &#39;&quot;: &#39; +
+    &#39;Props with type Object/Array must use a factory function &#39; +
+    &#39;to return the default value.&#39;,
+    vm
+  )
+}
+</code></pre>
+<p>When the environment is DEV and the <code>default</code> is defined as <code>Object</code>,
+it prints out the message to warn developer that Object/Array must use a factory function to return the default value.<br><code>isObject</code> is different from <code>isPlainObject</code> and is defined <a href="shared-utils.html#isobject">here</a>.    </p>
+<ol start="3">
+<li>Get default value from previous value.</li>
+</ol>
+<pre><code class="language-js">  // the raw prop value was also undefined from previous render,
+  // return previous default value to avoid unnecessary watcher trigger
+  if (vm &amp;&amp; vm.$options.propsData &amp;&amp;
+    vm.$options.propsData[key] === undefined &amp;&amp;
+    vm._props[key] !== undefined
+  ) {
+    return vm._props[key]
+  }
+</code></pre>
+<p><code>vm.$options.propsData</code> has the passed value of the <code>prop</code>. <code>vm._props</code> is key/value pair that stores the value of <code>prop</code>.
+Therefore, if a <code>prop</code> isn&#39;t passed any value and its previous value isn&#39;t <code>undefined</code>, then use prvious value. In case that
+a <code>prop</code> is an <code>Array</code> or <code>Object</code>, the factory function will always return a new value which will trigger unnecessary re-rendering.
+Using the previous value could avoid this issue.  </p>
+<ol start="4">
+<li>Calculate the new default value.</li>
+</ol>
+<pre><code class="language-js">  // call factory function for non-Function types
+  // a value is Function if its prototype is function even across different execution context
+  return typeof def === &#39;function&#39; &amp;&amp; getType(prop.type) !== &#39;Function&#39;
+    ? def.call(vm)
+    : def
+</code></pre>
+<p>If the type of prop is <code>Function</code>, then its default value shouldn&#39;t be called. Otherwise, call the <code>default</code> to get the default value.  </p>
+<p><code>getPropDefaultValue</code> is done here. Let&#39;s go back to <code>validateProp</code>.</p>
+<h3 id="turn-the-default-value-to-be-reactive"><a class="heading-anchor" href="#turn-the-default-value-to-be-reactive">#</a>Turn the default value to be reactive.</h3>
+<pre><code class="language-js">  // since the default value is a fresh copy,
+  // make sure to observe it.
+  const prevShouldObserve = shouldObserve
+  toggleObserving(true)
+  observe(value)
+  toggleObserving(prevShouldObserve)
+</code></pre>
+<p>After we explain how <code>initData</code> works, you will fully understand what this code does.<br>I will skip this part for now.</p>
+<h3 id="assert-the-prop"><a class="heading-anchor" href="#assert-the-prop">#</a>Assert the prop.</h3>
+<pre><code class="language-js">if (
+  process.env.NODE_ENV !== &#39;production&#39; &amp;&amp;
+  // skip validation for weex recycle-list child component props
+  !(__WEEX__ &amp;&amp; isObject(value) &amp;&amp; (&#39;@binding&#39; in value))
+) {
+  assertProp(prop, key, value, vm, absent)
+}
+</code></pre>
+<p>The first condition of <code>if</code> is simple. The second condition might look confusing though. This condition is specifically for <code>WEEX</code> platform which we don&#39;t cover.
+Under the web platform, it gets into the block of <code>if</code> and <code>assertProp</code> is called.  </p>
+<p>The prop definition has two more options <code>required</code> and <code>validator</code>. Both are handled by <code>assertProp</code>.  </p>
+<ol>
+<li>Handle the <code>required</code>.</li>
+</ol>
+<pre><code class="language-js">if (prop.required &amp;&amp; absent) {
+  warn(
+    &#39;Missing required prop: &quot;&#39; + name + &#39;&quot;&#39;,
+    vm
+  )
+  return
+}
+if (value == null &amp;&amp; !prop.required) {
+  return
+}
+</code></pre>
+<p>When the prop is <code>required</code> but doesn&#39;t have any value passed, it prints out the warning message and return.  </p>
+<p>When the prop is not <code>required</code> and its value is <code>null</code> or <code>undefined</code>, then it returns. This means if the value of prop is either <code>null</code> or <code>undefined</code>, then it won&#39;t go through the <code>validator</code>.
+So, in the validator, you don&#39;t need to validate whether the value is <code>null</code> or <code>undefined</code>.</p>
+<pre><code class="language-js">let type = prop.type
+let valid = !type || type === true
+const expectedTypes = []
+</code></pre>
+<p>Three variables are defined - <code>type</code>, <code>valid</code> and <code>expectedTypes</code>.<br><code>valid</code> represents whether the prop is valid. In addition to check the type of <code>prop</code> is defined, it also needs to compare the value of the <code>prop</code> with the definition of <code>type</code>. If the definition of <code>type</code> isn&#39;t correct, it doesn&#39;t make any sense to even compare with the value.<br>Asumming the <code>type</code> is <code>[String, Number]</code> or <code>String</code>. Then, the <code>valid</code> is <code>false</code>. If the developer just defines the <code>type</code> as <code>true</code>, then <code>!type</code> is <code>false</code> as well. To avoid this, check <code>type === true</code>.  </p>
+<pre><code class="language-js">if (type) {
+  if (!Array.isArray(type)) {
+    type = [type]
+  }
+  for (let i = 0; i &lt; type.length &amp;&amp; !valid; i++) {
+    const assertedType = assertType(value, type[i])
+    expectedTypes.push(assertedType.expectedType || &#39;&#39;)
+    valid = assertedType.valid
+  }
+}
+</code></pre>
+<p>It normalizes the <code>type</code> to <code>Array</code>, then it goes to the <code>for</code> loop. Notice the condition of <code>for</code> loop is</p>
+<pre><code class="language-js">i &lt; type.length &amp;&amp; !valid;
+</code></pre>
+<p>As long as it doesn&#39;t find the correct <code>type</code> (<code>valid</code> is false), it keeps checking the next <code>type</code>.<br>Inside of the loop body, the first statement is</p>
+<pre><code class="language-js">const assertedType = assertType(value, type[i])
+</code></pre>
+<p><code>assertType</code> is defined below the <code>assertProp</code>.</p>
+<pre><code class="language-js">function assertType (value: any, type: Function): {
+  valid: boolean;
+  expectedType: string;
+} {
+  let valid
+  const expectedType = getType(type)
+  if (simpleCheckRE.test(expectedType)) {
+    const t = typeof value
+    valid = t === expectedType.toLowerCase()
+    // for primitive wrapper objects
+    if (!valid &amp;&amp; t === &#39;object&#39;) {
+      valid = value instanceof type
+    }
+  } else if (expectedType === &#39;Object&#39;) {
+    valid = isPlainObject(value)
+  } else if (expectedType === &#39;Array&#39;) {
+    valid = Array.isArray(value)
+  } else {
+    valid = value instanceof type
+  }
+  return {
+    valid,
+    expectedType
+  }
+}
+</code></pre>
+<p><code>getType</code> is explained <a href="props.html#validate-props">here</a>.     </p>
+<p><code>simpleCheckRE</code> is defined right above the <code>assertType</code>.</p>
+<pre><code class="language-js">const simpleCheckRE = /^(String|Number|Boolean|Function|Symbol)$/
+</code></pre>
+<p>It is a simple regular expression which check 5 primitive types.  </p>
+<ol>
+<li>If it is a primitive type, then using <code>typeof</code> to check. If it is not valid, then it could be primitive wrapper object, using <code>instanceof</code> to check again.  </li>
+<li>If the <code>expectedType</code> is &quot;Object&quot;, then only the plain object is valid.  </li>
+<li>If the <code>expectedType</code> is “Array”, then using <code>Array.isArray</code> to check.  </li>
+<li>If the <code>expectedType</code> doesn&#39;t meet any of above criterias, then directly using <code>instanceof</code> to check the type.
+This is why in <a target="_blank" rel="noopener" href="https://vuejs.org/v2/guide/components-props.html#Type-Checks">doc</a>, it says:</li>
+</ol>
+<blockquote>
+<p>In addition, type can also be a custom constructor function and the assertion will be made with an instanceof check<br>The <code>assertType</code> finishes here. Then, it comes to the following two statements:  </p>
+</blockquote>
+<pre><code class="language-js">  expectedTypes.push(assertedType.expectedType || &#39;&#39;)
+  valid = assertedType.valid
+</code></pre>
+<p>If the <code>type</code> is not valid, it is pushed to <code>expectedTypes</code> which will be used in the warning message.  </p>
+<p>Then, reset the <code>valid</code> by <code>assertedType.valid</code>. So, as long as it finds the valid type, it quites from the loop.  </p>
+<p>When the <code>for</code> loop is done, if the <code>valid</code> is still <code>false</code>, it prints out the <code>Invalid Type Message</code>.  </p>
+<pre><code class="language-js">  const validator = prop.validator
+  if (validator) {
+    if (!validator(value)) {
+      warn(
+        &#39;Invalid prop: custom validator check failed for prop &quot;&#39; + name + &#39;&quot;.&#39;,
+        vm
+      )
+    }
+  }
+</code></pre>
+<p>Next, the <code>validator</code> validates the value. If <code>validator</code> returns <code>false</code>, Vue prints out <code>Invalid Prop</code> warning message.  </p>
+<p>At last, <code>validateProp</code> returns the value.</p>
+<h3 id="transform-the-props-into-reactive"><a class="heading-anchor" href="#transform-the-props-into-reactive">#</a>Transform the props into reactive</h3>
+<p>In <code>initProps</code>, after <code>validateProp</code>, it comes to a <code>if</code> block.</p>
+<pre><code class="language-js">if (process.env.NODE_ENV !== &#39;production&#39;) {
+  const hyphenatedKey = hyphenate(key)
+  if (isReservedAttribute(hyphenatedKey) ||
+      config.isReservedAttr(hyphenatedKey)) {
+    warn(
+      `&quot;${hyphenatedKey}&quot; is a reserved attribute and cannot be used as component prop.`,
+      vm
+    )
+  }
+  defineReactive(props, key, value, () =&gt; {
+    if (!isRoot &amp;&amp; !isUpdatingChildComponent) {
+      warn(
+        `Avoid mutating a prop directly since the value will be ` +
+        `overwritten whenever the parent component re-renders. ` +
+        `Instead, use a data or computed property based on the prop&#39;s ` +
+        `value. Prop being mutated: &quot;${key}&quot;`,
+        vm
+      )
+    }
+  })
+}
+</code></pre>
+<p>The first statement is normalizing the name of <code>prop</code> and assign it to constant <code>hyphenate</code>.
+The <code>hyphenate</code> is explained <a href="shared-utils.html#hyphenate">here</a>.  </p>
+<p>Then, it checks whether the <code>prop</code> is a system reserved attribute - <code>isReservedAttribute</code>. <code>isReservedAttribute</code> is explained <a href="shared-utils.html#isreservedattribute">here</a>.</p>
+<p>If it is not, it could be a customized reserved attribute - <code>config.isReservedAttr</code>. If it is, then Vue prints out a warning message.</p>
+<pre><code class="language-js">/* istanbul ignore else */
+if (process.env.NODE_ENV !== &#39;production&#39;) {
+  ...
+  defineReactive(props, key, value, () =&gt; {
+    if (!isRoot &amp;&amp; !isUpdatingChildComponent) {
+      warn(
+        `Avoid mutating a prop directly since the value will be ` +
+        `overwritten whenever the parent component re-renders. ` +
+        `Instead, use a data or computed property based on the prop&#39;s ` +
+        `value. Prop being mutated: &quot;${key}&quot;`,
+        vm
+      )
+    }
+  })
+} else {
+  defineReactive(props, key, value)
+}
+</code></pre>
+<p>We can see, no matter what enviroment is, it eventually calls the <code>defineReactive</code>. The only difference is <code>defineReactive</code> has the forth parameter in the <code>if</code> block.</p>
+<p>It requires more knowledge about the &quot;Reactivity System&quot; to explain <code>defineReactive</code> well. Therefore, we will explain in this <a href="observer.html">section</a>.  </p>
+
+    </article>
+  </main>
+</div>
+</body>
+</html>

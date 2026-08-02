@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Batch Update — Vue 2 Reactivity Explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+  rel="stylesheet"
+/>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="topbar">
+  <a href="index.html" class="brand">Vue 2 Reactivity, Explained</a>
+  <a href="https://github.com/Guobacai/howtovue" class="source-link" target="_blank" rel="noopener">Source repo &#8599;</a>
+</header>
+<div class="layout">
+  <nav class="sidebar">
+    <div class="sidebar-title">Chapters</div>
+    <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="simple-case.html">A Simpler Reactivity System</a></li>
+        <li><a href="props.html">Props</a></li>
+        <li><a href="method.html">Methods</a></li>
+        <li><a href="data.html">Initialize Data</a></li>
+        <li><a href="computed.html">Computed Properties <span class="badge">extra</span></a></li>
+        <li><a href="observer.html">Observe Data</a></li>
+        <li><a href="watcher.html">Watcher</a></li>
+        <li><a href="batch-update.html" class="active">Batch Update</a></li>
+        <li><a href="shared-utils.html">Shared Utils (Appendix) <span class="badge">appendix</span></a></li>
+    </ul>
+  </nav>
+  <main class="content">
+    <div class="section-label">Chapter</div>
+    <h1 class="page-title">Batch Update</h1>
+    <article class="prose">
+<p>Before we start looking at the batch update, the offical doc has a pretty good explanation about how batch update is achieved.  </p>
+<p>It is hightly recommended to read this <a target="_blank" rel="noopener" href="https://vuejs.org/v2/guide/reactivity.html#Async-Update-Queue">part</a> first.  </p>
+<h2 id="queuing-a-watcher"><a class="heading-anchor" href="#queuing-a-watcher">#</a>Queuing a watcher</h2>
+<p>The <code>queueWatcher</code> is defined in the <code>core/observer/schedule</code>.</p>
+<pre><code class="language-js">/**
+ * Push a watcher into the watcher queue.
+ * Jobs with duplicate IDs will be skipped unless it&#39;s
+ * pushed when the queue is being flushed.
+ */
+export function queueWatcher (watcher: Watcher) {
+  const id = watcher.id
+  if (has[id] == null) {
+    has[id] = true
+    if (!flushing) {
+      queue.push(watcher)
+    } else {
+      // if already flushing, splice the watcher based on its id
+      // if already past its id, it will be run next immediately.
+      let i = queue.length - 1
+      while (i &gt; index &amp;&amp; queue[i].id &gt; watcher.id) {
+        i--
+      }
+      queue.splice(i + 1, 0, watcher)
+    }
+    // queue the flush
+    if (!waiting) {
+      waiting = true
+
+      if (process.env.NODE_ENV !== &#39;production&#39; &amp;&amp; !config.async) {
+        flushSchedulerQueue()
+        return
+      }
+      nextTick(flushSchedulerQueue)
+    }
+  }
+}
+</code></pre>
+<p>The <code>has</code> is deinfed as an empty object at the beginning of <code>core/observer/scheduler</code>. 
+If the watcher is already in the <code>has</code>, then just skip it. Otherwise, save the new watcher id to <code>has</code>. It helps to avoid flushing the duplicated watcher.  </p>
+<pre><code class="language-js">if (!flushing) {
+  queue.push(watcher)
+} else {
+  // if already flushing, splice the watcher based on its id
+  // if already past its id, it will be run next immediately.
+  let i = queue.length - 1
+  while (i &gt; index &amp;&amp; queue[i].id &gt; watcher.id) {
+    i--
+  }
+  queue.splice(i + 1, 0, watcher)
+}
+</code></pre>
+<p>The variable <code>flushing</code> indicates whether all the watchers in the queue are executed. Both <code>queue</code> and <code>flushing</code> are defined as a global variable at the beginning of the file. Therefore, at any time, there is only one queue to flush.  </p>
+<ul>
+<li>If the queue is not flushing, then the watcher is added to the queue.  </li>
+<li>If the queue is flushing, it needs to figure out whether the current watcher has been executed or not by searching the watcher id in the queue.</li>
+</ul>
+<p>To completely understand this part, we need the knowledge about the <code>flashSchedulerQueue</code>. So, we will circle back after we explain the <code>flashSchedulerQueue</code>. Let see the final part in the <code>queueWatcher</code>.</p>
+<pre><code class="language-js">// queue the flush
+if (!waiting) {
+  waiting = true
+
+  if (process.env.NODE_ENV !== &#39;production&#39; &amp;&amp; !config.async) {
+    flushSchedulerQueue()
+    return
+  }
+  nextTick(flushSchedulerQueue)
+}
+</code></pre>
+<p>If the <code>waiting</code> is <code>falsy</code>, then set <code>waiting</code> to <code>true</code>. So, <code>waiting</code> is used for controling the critical resource - <code>queue</code>.  </p>
+<p>If the envrionment is not a production environment and the <code>config.async</code> is <code>false</code>, then call <code>flushSchedulerQueue</code> and return directly.  </p>
+<p>Otherwise, it calls the <a target="_blank" rel="noopener" href="https://vuejs.org/v2/api/#vm-nextTick"><code>nextTick</code></a> to schedule the <code>flushSchedulerQueue</code>.  </p>
+<h2 id="nexttick"><a class="heading-anchor" href="#nexttick">#</a>nextTick</h2>
+<p>The <code>nextTick</code> is exposed as a global api - <a target="_blank" rel="noopener" href="https://vuejs.org/v2/api/#Vue-nextTick"><code>Vue.nextTick</code></a>.<br>Understanding this api is crictical for understanding the entire updating process.  </p>
+<p><code>nextTick</code> is defined in the file <code>core/util/next-tick</code>.</p>
+<pre><code class="language-js">export function nextTick (cb?: Function, ctx?: Object) {
+  let _resolve
+  callbacks.push(() =&gt; {
+    if (cb) {
+      try {
+        cb.call(ctx)
+      } catch (e) {
+        handleError(e, ctx, &#39;nextTick&#39;)
+      }
+    } else if (_resolve) {
+      _resolve(ctx)
+    }
+  })
+  if (!pending) {
+    pending = true
+    timerFunc()
+  }
+  // $flow-disable-line
+  if (!cb &amp;&amp; typeof Promise !== &#39;undefined&#39;) {
+    return new Promise(resolve =&gt; {
+      _resolve = resolve
+    })
+  }
+}
+</code></pre>
+<p>The <code>callbacks</code> is a global variable defined as <code>Array</code> at the beginning of this file. </p>
+<pre><code class="language-js">const callbacks = []
+</code></pre>
+<p>An example is easier to explain <code>nextTick</code>. Assuming multiple <code>nextTicket</code> are called in one function:</p>
+<pre><code class="language-js">function doSomething() {
+  this.$nextTick(() =&gt; { console.log(&#39;task 1&#39;);}); // &lt;= Task1
+  this.$nextTick(() =&gt; { console.log(&#39;task 2&#39;);}); // &lt;= Task2
+  this.$nextTick()
+    .then(() =&gt; { console.log(&#39;task 3&#39;);}); // &lt;= Task3
+}
+</code></pre>
+<p>In abbreviation, we will call each <code>console.log</code> as <code>Task1</code>, <code>Task2</code> and <code>Task3</code>.  </p>
+<p>Let&#39;s see what will happen when the first <code>nextTick</code> is called.  </p>
+<p>An arrow function is push to <code>callbacks</code>. This function defines how to exeucute the <code>cb</code>. </p>
+<pre><code class="language-js">() =&gt; {
+  if (cb) {
+    try {
+      cb.call(ctx)
+    } catch (e) {
+      handleError(e, ctx, &#39;nextTick&#39;)
+    }
+  } else if (_resolve) {
+    _resolve(ctx)
+  }
+})
+js
+</code></pre>
+<p>If the <code>cb</code> is passed, then it calls the <code>cb</code> in a <code>try...catch</code> block since the <code>nextTick</code> is exposed to developer.
+In case the <code>nextTick</code> is called without passing <code>cb</code>, it calls <code>_resolve</code> with <code>ctx</code>.
+<code>_resolve</code> is defined as <code>null</code> initially. It will be set to <code>resolve</code> function of <code>Promise</code> at the end of <code>nextTick</code>.</p>
+<pre><code class="language-js">// $flow-disable-line
+if (!cb &amp;&amp; typeof Promise !== &#39;undefined&#39;) {
+  return new Promise(resolve =&gt; {
+    _resolve = resolve
+  })
+}
+</code></pre>
+<p>In the <a target="_blank" rel="noopener" href="https://vuejs.org/v2/api/#vm-nextTick">official doc</a>, there is a note saying:</p>
+<blockquote>
+<p>New in 2.1.0+: returns a Promise if no callback is provided and Promise is supported in the execution environment.  </p>
+</blockquote>
+<ol>
+<li>If the <code>nextTick</code> is called with callback - <code>cb</code>, then <code>cb</code> won&#39;t be run. It is just added to the <code>callbacks</code>.</li>
+<li>If the <code>nextTick</code> is called with no parameter, it return a promise and set <code>_resolve</code> to <code>resolve</code> inmmediately.</li>
+</ol>
+<p><strong>Keep in mind, inside of <code>nextTick</code>, this function isn&#39;t executed. It will be called until the <code>callbacks</code> is flushed.</strong>  </p>
+<p>So, in above example, the <code>callbacks</code> would be like:</p>
+<pre><code class="language-js">callbacks =&gt; Task1 -&gt; Task2 -&gt; Task3 (resolve promise)
+</code></pre>
+<p>Next, Let&#39;s focus on the most important part of <code>nextTick</code> - <code>timeFunc</code>. </p>
+<pre><code class="language-js">if (!pending) {
+  pending = true
+  timerFunc()
+}
+</code></pre>
+<p>The <code>pending</code> is a global variable which is also defined at top of this file.  </p>
+<pre><code class="language-js">let pending = false
+</code></pre>
+<p>When its value is <code>false</code>, the <code>timeFunc</code> will be called and its value will be set to <code>true</code>. 
+Thus, the following <code>nextTick</code> can&#39;t call the <code>timeFunc</code>.</p>
+<p>Let&#39;s see <code>timerFunc</code>.  </p>
+<p>In the official doc, it explains:</p>
+<blockquote>
+<p>Internally Vue tries native Promise.then, MutationObserver, and setImmediate for the asynchronous queuing and falls back to setTimeout(fn, 0).
+The <code>timerFunc</code> points to one of these four strategies. Since the <code>microtask</code> is guaranteed to executed before the next <code>macrotask</code>, it tries to use the <code>microtask</code> as long as the environment offers the function. Here are the strategies code without the comment:</p>
+</blockquote>
+<pre><code class="language-js">if (typeof Promise !== &#39;undefined&#39; &amp;&amp; isNative(Promise)) {
+  const p = Promise.resolve()
+  timerFunc = () =&gt; {
+    p.then(flushCallbacks)
+    // In problematic UIWebViews, Promise.then doesn&#39;t completely break, but
+    // it can get stuck in a weird state where callbacks are pushed into the
+    // microtask queue but the queue isn&#39;t being flushed, until the browser
+    // needs to do some other work, e.g. handle a timer. Therefore we can
+    // &quot;force&quot; the microtask queue to be flushed by adding an empty timer.
+    if (isIOS) setTimeout(noop)
+  }
+  isUsingMicroTask = true
+} else if (!isIE &amp;&amp; typeof MutationObserver !== &#39;undefined&#39; &amp;&amp; (
+  isNative(MutationObserver) ||
+  // PhantomJS and iOS 7.x
+  MutationObserver.toString() === &#39;[object MutationObserverConstructor]&#39;
+)) {
+  // Use MutationObserver where native Promise is not available,
+  // e.g. PhantomJS, iOS7, Android 4.4
+  // (#6466 MutationObserver is unreliable in IE11)
+  let counter = 1
+  const observer = new MutationObserver(flushCallbacks)
+  const textNode = document.createTextNode(String(counter))
+  observer.observe(textNode, {
+    characterData: true
+  })
+  timerFunc = () =&gt; {
+    counter = (counter + 1) % 2
+    textNode.data = String(counter)
+  }
+  isUsingMicroTask = true
+} else if (typeof setImmediate !== &#39;undefined&#39; &amp;&amp; isNative(setImmediate)) {
+  // Fallback to setImmediate.
+  // Technically it leverages the (macro) task queue,
+  // but it is still a better choice than setTimeout.
+  timerFunc = () =&gt; {
+    setImmediate(flushCallbacks)
+  }
+} else {
+  // Fallback to setTimeout.
+  timerFunc = () =&gt; {
+    setTimeout(flushCallbacks, 0)
+  }
+}
+</code></pre>
+<p><code>isNative</code> is defined in the <code>core/util/env</code>. </p>
+<pre><code class="language-js">export function isNative (Ctor: any): boolean {
+  return typeof Ctor === &#39;function&#39; &amp;&amp; /native code/.test(Ctor.toString())
+}
+</code></pre>
+<p>If you are curious why it uses <code>/native code/</code> to verify if it is a native implementation, you can find a good anwser <a target="_blank" rel="noopener" href="https://www.quora.com/What-is-meant-by-a-function-is-native-code-talking-about-JavaScript">here</a>.  </p>
+<ol>
+<li><p>If the environment has <code>promise</code> defined, the <code>timerFunc</code> uses the <code>Promise</code>.
+<code>Promise.resolve</code> returns a promise and assign it to constant <code>p</code>.
+Then, the <code>timerFunc</code> is set to a function. This function pushes the <code>flushCallbacks</code> to the microtask queue. 
+For IOS, it does some special operation which is explained well in the comments. Finally, set <code>isUsingMicroTask</code> to <code>true</code>.  </p>
+</li>
+<li><p>If the environment doens&#39;t have <code>Promise</code>, then it tries the <a target="_blank" rel="noopener" href="https://developer.mozilla.org/en-US/docs/Web/API/MutationObserver"><code>MutationObserver</code></a>.
+The <code>MutationObserver</code> isn&#39;t very stable on the IE11, so if it is IE, it doesn&#39;t use <code>MutationObserver</code>.</p>
+</li>
+</ol>
+<pre><code class="language-js">  // Use MutationObserver where native Promise is not available,
+  // e.g. PhantomJS, iOS7, Android 4.4
+  // (#6466 MutationObserver is unreliable in IE11)
+  let counter = 1
+  const observer = new MutationObserver(flushCallbacks)
+  const textNode = document.createTextNode(String(counter))
+  observer.observe(textNode, {
+    characterData: true
+  })
+  timerFunc = () =&gt; {
+    counter = (counter + 1) % 2
+    textNode.data = String(counter)
+  }
+  isUsingMicroTask = true
+</code></pre>
+<p>It create a new <code>MutationObserver</code> instance and assign to <code>observer</code>. 
+Then it create a text node since text node implements the <code>CharacterData</code> interface.
+It observes the character data of text node. Then, the <code>timerFunc</code> is assiend a function which changes the <code>data</code> of <code>textNode</code>. Thus, it will calls the <code>flushCallbacks</code>.
+Finally, set <code>isUsingMicroTask</code> to <code>true</code>.  </p>
+<ol start="3">
+<li>If the environment doesn&#39;t have <code>MutationObserver</code> as well, then it falls back to <code>setImmediate</code> and <code>setTimeout</code> which are relative slower.</li>
+</ol>
+<p>No matter what strategy it uses, all of them push <code>flushCallbacks</code> to either microtask or macrotask.<br>So, plus the task queue, our example would look like:</p>
+<pre><code class="language-js">callbacks =&gt; Task1 -&gt; Task2 -&gt; Task3 (resolve promise)
+
+microtask queue or task(macrotask) queue =&gt; flushCallbacks
+</code></pre>
+<p>This means, as long as the current callstack is cleaned, the <code>flushCallbacks</code> will be called.  </p>
+<p>The <code>flushCallbacks</code> is defined at the beginning of the file.</p>
+<pre><code class="language-js">function flushCallbacks () {
+  pending = false
+  const copies = callbacks.slice(0)
+  callbacks.length = 0
+  for (let i = 0; i &lt; copies.length; i++) {
+    copies[i]()
+  }
+}
+</code></pre>
+<p>Firstly, <code>pending</code> is set to false. Therefore, after <code>flushCallbacks</code>, <code>nextTick</code> is able to schedule another <code>flushCallbacks</code> again.
+Then the variable <code>copies</code> saves the copy of <code>callbacks</code> and the <code>callbacks</code> is cleared.
+Finally, it goes through the <code>copies</code> and call each function - <code>Task1</code>, <code>Task2</code> and <code>Task3</code>.  </p>
+<h2 id="flush-the-schedule-queue"><a class="heading-anchor" href="#flush-the-schedule-queue">#</a>Flush the schedule queue</h2>
+<p>In the <code>core/observer/scheduler</code>, the callback of <code>nextTick</code> is <code>flushSchedulerQueue</code>. </p>
+<pre><code class="language-js">nextTick(flushSchedulerQueue)
+</code></pre>
+<p>After this, we could see:</p>
+<pre><code>schedule queue =&gt; watcher1 -&gt; watcher2 -&gt; watcher3 // The scheudler queue holds all the watchers that are needed to be updated.
+
+callbacks =&gt; flushSchedulerQueue
+
+microtask queue or task(macrotask) queue =&gt; flushCallbacks
+</code></pre>
+<p>When <code>flushCallbacks</code> is called, it calls <code>flushSchedulerQueue</code>. And, <code>flushSchedulerQueue</code> will calls each <code>watcher</code>.  </p>
+<p>The <code>flushSchedulerQueue</code> is a little bit long, so we are going to take a look part by part.</p>
+<pre><code class="language-js">function flushSchedulerQueue () {
+  currentFlushTimestamp = getNow()
+  flushing = true
+  let watcher, id
+
+  // Sort queue before flush.
+  // This ensures that:
+  // 1. Components are updated from parent to child. (because parent is always
+  //    created before the child)
+  // 2. A component&#39;s user watchers are run before its render watcher (because
+  //    user watchers are created before the render watcher)
+  // 3. If a component is destroyed during a parent component&#39;s watcher run,
+  //    its watchers can be skipped.
+  queue.sort((a, b) =&gt; a.id - b.id)
+
+  // do not cache length because more watchers might be pushed
+  // as we run existing watchers
+  for (index = 0; index &lt; queue.length; index++) {
+    watcher = queue[index]
+    if (watcher.before) {
+      watcher.before()
+    }
+    id = watcher.id
+    has[id] = null
+    watcher.run()
+    // in dev build, check and stop circular updates.
+    if (process.env.NODE_ENV !== &#39;production&#39; &amp;&amp; has[id] != null) {
+      circular[id] = (circular[id] || 0) + 1
+      if (circular[id] &gt; MAX_UPDATE_COUNT) {
+        warn(
+          &#39;You may have an infinite update loop &#39; + (
+            watcher.user
+              ? `in watcher with expression &quot;${watcher.expression}&quot;`
+              : `in a component render function.`
+          ),
+          watcher.vm
+        )
+        break
+      }
+    }
+  }
+
+  // keep copies of post queues before resetting state
+  const activatedQueue = activatedChildren.slice()
+  const updatedQueue = queue.slice()
+
+  resetSchedulerState()
+
+  // call component updated and activated hooks
+  callActivatedHooks(activatedQueue)
+  callUpdatedHooks(updatedQueue)
+
+  // devtool hook
+  /* istanbul ignore if */
+  if (devtools &amp;&amp; config.devtools) {
+    devtools.emit(&#39;flush&#39;)
+  }
+}
+</code></pre>
+<p>At beginning, <code>flushSchedulerQueue</code> defines a few local variables.</p>
+<pre><code class="language-js">function flushSchedulerQueue() {
+  currentFlushTimestamp = getNow()
+  flushing = true
+  let watcher, id
+
+  queue.sort((a, b) =&gt; a.id - b.id)
+  ...
+}
+</code></pre>
+<p>Let&#39;s ignore <code>currentFlushTimestamp</code> first. This is used for performance evaluation which we will address later on.  </p>
+<p>The second statement is setting <code>flushing</code> to <code>true</code>.  </p>
+<p>Next, it sorts the <code>queue</code> by <code>id</code> in ascend order.  </p>
+<p>There is a big comment before the sort which is very useful:</p>
+<blockquote>
+<p> Sort queue before flush.
+ This ensures that:</p>
+<ol>
+<li>Components are updated from parent to child. (because parent is always
+created before the child)</li>
+<li>A component&#39;s user watchers are run before its render watcher (because
+user watchers are created before the render watcher)</li>
+<li>If a component is destroyed during a parent component&#39;s watcher run,
+its watchers can be skipped.
+When you want to know the order of updating the components, you would understand Vue guarantee the parent component is always updated before the children component.</li>
+</ol>
+</blockquote>
+<pre><code class="language-js">  for (index = 0; index &lt; queue.length; index++) {
+    watcher = queue[index]
+    if (watcher.before) {
+      watcher.before()
+    }
+    id = watcher.id
+    has[id] = null
+    watcher.run()
+    // in dev build, check and stop circular updates.
+    if (process.env.NODE_ENV !== &#39;production&#39; &amp;&amp; has[id] != null) {
+      circular[id] = (circular[id] || 0) + 1
+      if (circular[id] &gt; MAX_UPDATE_COUNT) {
+        warn(
+          &#39;You may have an infinite update loop &#39; + (
+            watcher.user
+              ? `in watcher with expression &quot;${watcher.expression}&quot;`
+              : `in a component render function.`
+          ),
+          watcher.vm
+        )
+        break
+      }
+    }
+  }
+</code></pre>
+<p>The <code>for</code> loop goes through each watcher in the <code>queue</code>.  The <code>index</code> isn&#39;t defined as the local variable of loop.
+Instead, it is defined as a global variable at the beginning of this file.</p>
+<pre><code class="language-js">let index = 0
+</code></pre>
+<p><strong>Why is it defined as a global variabled?</strong></p>
+<p>The <code>index</code> is used by the <code>queueWatcher</code>. We left a few code when we explained the <code>queueWatcher</code>.</p>
+<pre><code class="language-js">...
+  if (!flushing) {
+    ...
+  } else {
+    // if already flushing, splice the watcher based on its id
+    // if already past its id, it will be run next immediately.
+    let i = queue.length - 1
+    while (i &gt; index &amp;&amp; queue[i].id &gt; watcher.id) {
+      i--
+    }
+    queue.splice(i + 1, 0, watcher)
+  }
+...
+</code></pre>
+<p>Right now, we know <code>index</code> is the watcher who is curretly evaludated - <code>watcher.run</code> in the scheduler queue.<br>It searches from the end of the scheduler queue, if there is still a space existed, then insert this watcher even if the queue is flusing.  </p>
+<p>Let&#39;s go back to <code>flushSchedulerQueue</code>.</p>
+<p>First, it gets the watcher from <code>queue</code> and assign it to <code>watcher</code> variable.  </p>
+<p>If <code>watcher</code> has <code>before</code>, then call the <code>before</code>. If you check the Vue document, the <code>before</code> hook isn&#39;t exposed to user. It is used when the component is updated.  </p>
+<p>Then, it removes the watcher from <code>has</code>. In <code>queueWatcher</code>, if the <code>has</code> has the <code>watcher.id</code>, the watcher isn&#39;t pushed to the <code>queue</code>.  </p>
+<p>After removing the watcher, it calls <code>watcher.run</code>.  </p>
+<p>Here is the <code>run</code> method:</p>
+<pre><code class="language-js">  /**
+   * Scheduler job interface.
+   * Will be called by the scheduler.
+   */
+  run () {
+    if (this.active) {
+      const value = this.get()
+      if (
+        value !== this.value ||
+        // Deep watchers and watchers on Object/Arrays should fire even
+        // when the value is the same, because the value may
+        // have mutated.
+        isObject(value) ||
+        this.deep
+      ) {
+        // set new value
+        const oldValue = this.value
+        this.value = value
+        if (this.user) {
+          try {
+            this.cb.call(this.vm, value, oldValue)
+          } catch (e) {
+            handleError(e, this.vm, `callback for watcher &quot;${this.expression}&quot;`)
+          }
+        } else {
+          this.cb.call(this.vm, value, oldValue)
+        }
+      }
+    }
+  }
+</code></pre>
+<p><code>run</code> checks whether the <code>watcher</code> is <code>ative</code> first. If the watcher is not active, then skip. The <code>active</code> is set to <code>true</code> when the <code>watcher</code> is initialized.  </p>
+<pre><code class="language-js">const value = this.get()
+</code></pre>
+<p>This calculates the new value of the <code>watcher</code>. The process of getting the value is also the process of collecting the dependents. So, during this process, it will update the dependents of the <code>watcher</code>.  </p>
+<p>Then, it comes to another <code>if</code> condition which has three conditions. Any of the condition is matched would go into the <code>if</code> block.  </p>
+<ol>
+<li><code>value !== this.value</code>: <code>value</code> is the new value. <code>this.value</code> is the old value.</li>
+<li>If the <code>watcher</code> is watching an object, even if the new value is equal to the old value, it still need to run. <code>watcher</code> doesn&#39;t do the deep comparision for the sake of the performance.</li>
+<li><code>this.deep</code> is <code>true</code>.</li>
+</ol>
+<p>Therefore, if the callback of the <code>watcher</code> is heavy, it&#39;d better not watch an object.  </p>
+<p>Now, let&#39;s take a look at the body of the <code>if</code> condition.</p>
+<pre><code class="language-js">  // set new value
+  const oldValue = this.value
+  this.value = value
+  if (this.user) {
+    try {
+      this.cb.call(this.vm, value, oldValue)
+    } catch (e) {
+      handleError(e, this.vm, `callback for watcher &quot;${this.expression}&quot;`)
+    }
+  } else {
+    this.cb.call(this.vm, value, oldValue)
+  }
+</code></pre>
+<p>It saves the old value to local variable <code>oldValue</code>. Then, the new value is assigned to <code>this.value</code> which updates the value of the <code>watcher</code>.<br>If the <code>watcher</code> is a user-defined <code>watcher</code>, then the callback needs to be wrapped inside of the <code>try...catch</code>. Otherwise, the callback is directly called.</p>
+
+    </article>
+  </main>
+</div>
+</body>
+</html>

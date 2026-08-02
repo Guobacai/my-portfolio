@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Initialize Data — Vue 2 Reactivity Explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+  rel="stylesheet"
+/>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="topbar">
+  <a href="index.html" class="brand">Vue 2 Reactivity, Explained</a>
+  <a href="https://github.com/Guobacai/howtovue" class="source-link" target="_blank" rel="noopener">Source repo &#8599;</a>
+</header>
+<div class="layout">
+  <nav class="sidebar">
+    <div class="sidebar-title">Chapters</div>
+    <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="simple-case.html">A Simpler Reactivity System</a></li>
+        <li><a href="props.html">Props</a></li>
+        <li><a href="method.html">Methods</a></li>
+        <li><a href="data.html" class="active">Initialize Data</a></li>
+        <li><a href="computed.html">Computed Properties <span class="badge">extra</span></a></li>
+        <li><a href="observer.html">Observe Data</a></li>
+        <li><a href="watcher.html">Watcher</a></li>
+        <li><a href="batch-update.html">Batch Update</a></li>
+        <li><a href="shared-utils.html">Shared Utils (Appendix) <span class="badge">appendix</span></a></li>
+    </ul>
+  </nav>
+  <main class="content">
+    <div class="section-label">Chapter</div>
+    <h1 class="page-title">Initialize Data</h1>
+    <article class="prose">
+<p>From this chapter, we will start the journey to explore the reactivity.  </p>
+<p>There are two steps to make the data to react to certain change:  </p>
+<ul>
+<li>Transform the &quot;data&quot; into reactive data.</li>
+<li>&quot;Watch&quot; the reactive data.</li>
+</ul>
+<p>This charpter and next chapter focus on the first step.<br>The chapter &quot;Watcher&quot; will discuss how <code>watcher</code> watches the reactive data and respond to the change.  </p>
+<p>In <code>initState</code>, after <code>initMethods</code>, it comes to <code>initData</code>.</p>
+<pre><code class="language-js">  if (opts.data) {
+    initData(vm)
+  } else {
+    observe(vm._data = {}, true /* asRootData */)
+  }
+</code></pre>
+<p>If the component doesn&#39;t have the <code>data</code> defined, instead of calling <code>initData</code>, <code>observe</code> is called. If the component has the <code>data</code> defined, then <code>initData</code> is called.  </p>
+<p><strong>Why doesn&#39;t directly call <code>initData</code> for both cases?</strong>  </p>
+<p>Because <code>initData</code> has some extra work to do. At the end, <code>initData</code> will call <code>observe</code> as well. Let&#39;s take
+a look at <code>initData</code> firstly.</p>
+<pre><code class="language-js">function initData (vm: Component) {
+  let data = vm.$options.data
+  data = vm._data = typeof data === &#39;function&#39;
+    ? getData(data, vm)
+    : data || {}
+  if (!isPlainObject(data)) {
+    data = {}
+    process.env.NODE_ENV !== &#39;production&#39; &amp;&amp; warn(
+      &#39;data functions should return an object:\n&#39; +
+      &#39;https://vuejs.org/v2/guide/components.html#data-Must-Be-a-Function&#39;,
+      vm
+    )
+  }
+  // proxy data on instance
+  const keys = Object.keys(data)
+  const props = vm.$options.props
+  const methods = vm.$options.methods
+  let i = keys.length
+  while (i--) {
+    const key = keys[i]
+    if (process.env.NODE_ENV !== &#39;production&#39;) {
+      if (methods &amp;&amp; hasOwn(methods, key)) {
+        warn(
+          `Method &quot;${key}&quot; has already been defined as a data property.`,
+          vm
+        )
+      }
+    }
+    if (props &amp;&amp; hasOwn(props, key)) {
+      process.env.NODE_ENV !== &#39;production&#39; &amp;&amp; warn(
+        `The data property &quot;${key}&quot; is already declared as a prop. ` +
+        `Use prop default value instead.`,
+        vm
+      )
+    } else if (!isReserved(key)) {
+      proxy(vm, `_data`, key)
+    }
+  }
+  // observe data
+  observe(data, true /* asRootData */)
+}
+</code></pre>
+<p>At first glance, this method looks complicated. No worry. Most logic is related to print warning message under the development env.
+After getting rid of these code, the functionality is pretty simple.  </p>
+<p>First, it saves <code>vm.$options.data</code> to local variable <code>data</code>.  </p>
+<p>If the <code>data</code> is defined as <code>function</code>, it calls <code>getData</code>. Otherwise, it just uses the <code>data</code>. In case <code>data</code> is <code>falsy</code>, <code>data</code> is assigned as an empty object.  </p>
+<h2 id="get-the-data-of-vm-options-data"><a class="heading-anchor" href="#get-the-data-of-vm-options-data">#</a>Get the data of &#39;vm.$options.data&#39;</h2>
+<p>In most cases, the <code>vm.$options.data</code> is defined as a <code>function</code>. So, <code>getData</code> will be called.  </p>
+<p>The <code>getData</code> is defined right below <code>initData</code>.</p>
+<pre><code class="language-js">export function getData (data: Function, vm: Component): any {
+  // #7573 disable dep collection when invoking data getters
+  pushTarget()
+  try {
+    return data.call(vm, vm)
+  } catch (e) {
+    handleError(e, vm, `data()`)
+    return {}
+  } finally {
+    popTarget()
+  }
+}
+</code></pre>
+<p>Here, we encounter the first important methods of reactivity - <code>pushTarget</code> and <code>popTarget</code>. Both are defined in the <code>core/observer/dep</code>.</p>
+<pre><code class="language-js">// The current target watcher being evaluated.
+// This is globally unique because only one watcher
+// can be evaluated at a time.
+Dep.target = null
+const targetStack = []
+
+export function pushTarget (target: ?Watcher) {
+  targetStack.push(target)
+  Dep.target = target
+}
+
+export function popTarget () {
+  targetStack.pop()
+  Dep.target = targetStack[targetStack.length - 1]
+}
+</code></pre>
+<p>From their names, it is really hard to figure out what both methods do. <code>push</code> and <code>pop</code> are easy to understand.  </p>
+<p><strong>What does <code>Target</code> mean here?</strong>  </p>
+<p>There is a static property defined on the <code>Dep</code> class:</p>
+<pre><code class="language-js">export default class Dep {
+  static target: ?Watcher
+  ...
+}
+</code></pre>
+<p>It is initialized as <code>null</code>.</p>
+<pre><code class="language-js">Dep.target = null
+</code></pre>
+<p>This is the target that <code>pushTarget</code> and <code>popTarget</code> operates on. From the flow definition, we can interperet that <code>Dep.target</code> points to
+a <code>Watcher</code>. Since at any given time, there is only one <code>Watcher</code> can be evaluated, therefore, <code>target</code> is a static property. If you don&#39;t
+fully understand this part, don&#39;t worry. After reading the chapter of watcher, you will have a better understanding.</p>
+<p><code>pushTarget</code> does two simple things:</p>
+<ol>
+<li>Push <code>target</code> to <code>targetStack</code>.</li>
+<li>Assign <code>target</code> to <code>Dep.target</code>.</li>
+</ol>
+<p><code>popTarget</code> does the exactly the oppisite things:</p>
+<ol>
+<li>Pop the <code>targetStack</code>.</li>
+<li>Assign the top <code>target</code> in the <code>targetStack</code> to <code>Dep.target</code>.</li>
+</ol>
+<p>Both <code>Dep.target</code> and <code>targetStack</code> are defined as global variables which means there is only one <code>target</code> assigned to <code>Dep.target</code>.
+According to the comments, that is because only one watcher can be evaluated and collect the dependents at any given time.  </p>
+<p>In <code>getData</code>, the <code>pushTarget</code> is called without passing any parameter. Therefore, <code>Dep.target</code> is <code>undefined</code>.
+Next, within a <code>try...catch...finally</code> block, the <code>data</code> is called. Since the <code>Dep.target</code> is <code>undefined</code>, none of any <code>watcher</code> is collecting the dependents. This is 
+the way of disabling the collection of dependents. Of course, if the data isn&#39;t collected as dependent, any change on this data won&#39;t trigger any other change as well.</p>
+<p>For more details about why it needs to do so, please refer to <a target="_blank" rel="noopener" href="https://github.com/vuejs/vue/issues/7573">#7573</a>.<br>TL;DR;<br>In the example of ticket, if the <code>msg</code> is collected as dependent of <code>data</code>, when the <code>msg</code> is changed, the <code>data</code> function will run again which is not necessary.</p>
+<p>When the dependent collection is done, it calls <code>popTarget</code> to reset the <code>Dep.target</code> to the last <code>watcher</code>.  </p>
+<p>The reason <code>data.call(vm, vm)</code> wrapped inside of the <code>try...catch</code> is because <code>data</code> is defined by developer. There is no way to know how developer defines the <code>data</code>.<br>If there is not expection thrown out, <code>getData</code> returns the result of <code>data.call</code>. Otherwise, it returns an empty object.</p>
+<p>If the <code>data</code> function doesn&#39;t return a plain object, Vue force to set <code>data</code> to be an empty object. Under the non-production environment, it prints out a warning message.</p>
+<h2 id="validate-the-data"><a class="heading-anchor" href="#validate-the-data">#</a>Validate the data</h2>
+<p>After get the value of <code>data</code> function, it needs to validate the result.</p>
+<pre><code class="language-js">// proxy data on instance
+const keys = Object.keys(data)
+const props = vm.$options.props
+const methods = vm.$options.methods
+let i = keys.length
+while (i--) {
+  const key = keys[i]
+  if (process.env.NODE_ENV !== &#39;production&#39;) {
+    if (methods &amp;&amp; hasOwn(methods, key)) {
+      warn(
+        `Method &quot;${key}&quot; has already been defined as a data property.`,
+        vm
+      )
+    }
+  }
+  if (props &amp;&amp; hasOwn(props, key)) {
+    process.env.NODE_ENV !== &#39;production&#39; &amp;&amp; warn(
+      `The data property &quot;${key}&quot; is already declared as a prop. ` +
+      `Use prop default value instead.`,
+      vm
+    )
+  } else if (!isReserved(key)) {
+    proxy(vm, `_data`, key)
+  }
+}
+</code></pre>
+<p>Firstly, it saves all the keys of <code>data</code> as an array to constant <code>keys</code>. It also saves the <code>vm.$options.props</code> and <code>vm.$options.methods</code> to constant <code>props</code> and <code>methods</code> respectively.
+Then, it checks if any <code>data</code> property has already been defined as a <code>prop</code> or <code>method</code>. If the property has been used, then prints out the warning message under non-production environment.
+Otherwise, check if the property is system reserved. If not, proxy each key on <code>_data</code>.  </p>
+<h2 id="proxy-the-data"><a class="heading-anchor" href="#proxy-the-data">#</a>Proxy the data</h2>
+<p><code>proxy</code> is defined at the beninning of <code>core/instance/state</code>.</p>
+<pre><code class="language-js">const sharedPropertyDefinition = {
+  enumerable: true,
+  configurable: true,
+  get: noop,
+  set: noop
+}
+
+export function proxy (target: Object, sourceKey: string, key: string) {
+  sharedPropertyDefinition.get = function proxyGetter () {
+    return this[sourceKey][key]
+  }
+  sharedPropertyDefinition.set = function proxySetter (val) {
+    this[sourceKey][key] = val
+  }
+  Object.defineProperty(target, key, sharedPropertyDefinition)
+}
+</code></pre>
+<p><code>proxy</code> has three parameters.</p>
+<ol>
+<li><code>target</code>: The target object.</li>
+<li><code>sourcekey</code>: The original key.</li>
+<li><code>key</code>: The target key.</li>
+</ol>
+<p>Firstly, <code>proxy</code> sets the <code>getter/setter</code> of <code>sharedPropertyDefinition</code>. The <code>getter</code> reads the data from <code>sourceKey</code> and <code>setter</code> will set the data to <code>sourceKey</code>.<br><code>sharedPropertyDefinition</code> has default value - <code>enumerable = true</code> and <code>configurable = true</code>. Therefore, all proxied properties are enumerable and configurable.  </p>
+<p>For example:</p>
+<pre><code class="language-js">proxy(vm, `_data`, `address`)
+</code></pre>
+<p><code>vm.address</code> is actually <code>vm._data.address</code>.</p>
+<p>After proxying the <code>data</code>, it starts observing the <code>data</code>.</p>
+<pre><code class="language-js">// observe data
+observe(data, true /* asRootData */)
+</code></pre>
+<p>You see, this is the same as the <code>data</code> isn&#39;t defined in the <code>initState</code>. The only difference is, the first parameter of <code>observe</code> is not an empty object. </p>
+<pre><code class="language-js">if (opts.data) {
+  initData(vm)
+} else {
+  observe(vm._data = {}, true /* asRootData */) &lt;=
+}
+</code></pre>
+<p>As of now, the <code>initData</code> is fully explained. We learned:</p>
+<ol>
+<li>No matter whether the <code>data</code> is defined, <code>observe</code> will be called at the end. </li>
+<li>In <code>initData</code>, before <code>observe</code>, it only does a few preparation work. Nothing is related to reactivty. So, it must be <code>observe</code> to turn <code>data</code> into reactive.</li>
+</ol>
+<p>Let&#39;s dive into method <code>observe</code>. </p>
+
+    </article>
+  </main>
+</div>
+</body>
+</html>

@@ -211,28 +211,6 @@ onMounted(async () => {
     </div>
     <div class="projects-grid">
       <div class="project-card">
-        <div class="project-icon">📖</div>
-        <div class="project-name">How Reactivity works in Vue 2</div>
-        <p class="project-desc">
-          A line-by-line breakdown of the Vue 2 source code, designed for
-          developers seeking a deep dive into the inner workings of its
-          reactivity system.
-        </p>
-        <div class="tag-list" style="margin-bottom: 1.2rem">
-          <span class="tag">Vue.js</span>
-          <span class="tag">JavaScript</span>
-          <span class="tag">Open Source</span>
-        </div>
-        <a
-          href="https://github.com/Guobacai/howtovue"
-          target="_blank"
-          class="project-link"
-        >
-          View on GitHub →
-        </a>
-      </div>
-
-      <div class="project-card">
         <div class="project-icon">🔍</div>
         <div class="project-name">XSearch</div>
         <p class="project-desc">

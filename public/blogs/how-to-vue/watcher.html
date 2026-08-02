@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Watcher — Vue 2 Reactivity Explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+  rel="stylesheet"
+/>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="topbar">
+  <a href="index.html" class="brand">Vue 2 Reactivity, Explained</a>
+  <a href="https://github.com/Guobacai/howtovue" class="source-link" target="_blank" rel="noopener">Source repo &#8599;</a>
+</header>
+<div class="layout">
+  <nav class="sidebar">
+    <div class="sidebar-title">Chapters</div>
+    <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="simple-case.html">A Simpler Reactivity System</a></li>
+        <li><a href="props.html">Props</a></li>
+        <li><a href="method.html">Methods</a></li>
+        <li><a href="data.html">Initialize Data</a></li>
+        <li><a href="computed.html">Computed Properties <span class="badge">extra</span></a></li>
+        <li><a href="observer.html">Observe Data</a></li>
+        <li><a href="watcher.html" class="active">Watcher</a></li>
+        <li><a href="batch-update.html">Batch Update</a></li>
+        <li><a href="shared-utils.html">Shared Utils (Appendix) <span class="badge">appendix</span></a></li>
+    </ul>
+  </nav>
+  <main class="content">
+    <div class="section-label">Chapter</div>
+    <h1 class="page-title">Watcher</h1>
+    <article class="prose">
+<p>So far, we have talked about what is <code>dep</code> and how is it initialized. But, we haven&#39;t talked about:  </p>
+<p><strong>Why is <code>dep</code> needed?</strong>  </p>
+<p>Let&#39;s take a look at a simple example.</p>
+<pre><code class="language-vue">&lt;script&gt;
+export default {
+  name: &#39;todo&#39;,
+  data: {
+    todo: {
+      text: &quot;Finish the design&quot;, // &lt;= holds a dep
+      done: false // &lt;= holds a dep
+    } // &lt;= holds an observer object.
+  },
+  watch: {
+    &#39;todo.done&#39;: function todoIsDone() { ... }
+  },
+  computed: {
+    title() {
+      return this.todo.text + ` is done: ${this.todo.done}`;
+    }
+  }
+}
+&lt;/script&gt;
+</code></pre>
+<p>The object <code>todo</code> is defined in the <code>data</code>. There is a <code>watcher</code> to watch on <code>todo.done</code>.  </p>
+<p>After the initialization of computed property <code>title</code>, <code>todo.text</code> holds a <code>dep</code> which is defined by <code>defineReactive</code> - closure <code>dep</code>. </p>
+<p>In Observer pattern, the <code>Subject</code> is used for collecting the dependents and notfiy the dependents whenever there is change on the <code>Subject</code>. In Vue reactivity system, the <code>dep</code> plays this role.  </p>
+<p>For every property of a reactive object, it has a <code>dep</code>. Any change on them will notify the depdendents.  </p>
+<p>Then, the question is:  </p>
+<p><strong>What is the depedent?</strong>  </p>
+<p>To answer this question, we must think what reacts to the change of reactive objects.  </p>
+<ol>
+<li>Computed Properties</li>
+<li>Watch </li>
+<li>Render function (aka. The &lt;template&gt; in the single file component)</li>
+</ol>
+<p>We have talked about the computed properties. At the end, the computed property is a <code>watcher</code>.
+Now, let&#39;s take a look at the <code>watch</code>. </p>
+<h2 id="initialize-watch-option"><a class="heading-anchor" href="#initialize-watch-option">#</a>Initialize &quot;watch&quot; option</h2>
+<p>The <code>initWatch</code> is called at the last in <code>initState</code>.</p>
+<pre><code class="language-js">export function initState (vm: Component) {
+  ...
+  if (opts.watch &amp;&amp; opts.watch !== nativeWatch) {
+    initWatch(vm, opts.watch)
+  }
+  ...
+}
+</code></pre>
+<p>It checks whether the <code>opts.watch</code> is defined and <code>opts.watch</code> is not a <code>Object.prototype.watch</code> in <a target="_blank" rel="noopener" href="https://developer.mozilla.org/en-US/docs/Archive/Web/JavaScript/Object.watch">Firefox</a>. 
+The <code>nativeWatch</code> is defined in the <code>core/util/env</code>.</p>
+<pre><code class="language-js">// Firefox has a &quot;watch&quot; function on Object.prototype...
+export const nativeWatch = ({}).watch
+</code></pre>
+<p>If <code>opts.watch</code> isn&#39;t the Firefox <code>Object.prototype.watch</code>, then call <code>initWatch</code> with <code>opts.watch</code>.
+<code>initWatch</code> is defined under the <code>initMethods</code>.</p>
+<pre><code class="language-js">function initWatch (vm: Component, watch: Object) {
+  for (const key in watch) {
+    const handler = watch[key]
+    if (Array.isArray(handler)) {
+      for (let i = 0; i &lt; handler.length; i++) {
+        createWatcher(vm, key, handler[i])
+      }
+    } else {
+      createWatcher(vm, key, handler)
+    }
+  }
+}
+</code></pre>
+<p>Firstly, it goes through the <code>opts.watch</code>. For each <code>watch</code> definition, it gets the handler by <code>watch[key]</code> and assign to the const <code>handler</code>.  </p>
+<p>Remember, in case the component has the children components, the <code>opts.watch</code> is an array.  </p>
+<p>If the <code>handler</code> is an array, it goes through each item in the <code>handler</code> and call <code>createWatcher</code>. Otherwise, it directly calls the <code>createWatcher</code>.</p>
+<pre><code class="language-js">createWatcher(vm, key, handler)
+</code></pre>
+<h2 id="create-a-watcher"><a class="heading-anchor" href="#create-a-watcher">#</a>Create a watcher</h2>
+<p>The <code>createWatcher</code> is defined right below the <code>initWatch</code>.</p>
+<pre><code class="language-js">function createWatcher (
+  vm: Component,
+  expOrFn: string | Function,
+  handler: any,
+  options?: Object
+) {
+  if (isPlainObject(handler)) {
+    options = handler
+    handler = handler.handler
+  }
+  if (typeof handler === &#39;string&#39;) {
+    handler = vm[handler]
+  }
+  return vm.$watch(expOrFn, handler, options)
+}
+</code></pre>
+<p>In <code>initWatch</code>, only the first three parameters are used.  </p>
+<p>If the <code>handler</code> is defined as an object, for example</p>
+<pre><code class="language-vue">export default {
+  watch: {
+    todo: {
+      handler: function() { ... },
+      immediate: true,
+      deep: true
+    }
+  }
+}
+</code></pre>
+<p>Here is the code of dealing with above example:</p>
+<pre><code class="language-js">if (isPlainObject(handler)) {
+  options = handler
+  handler = handler.handler
+}
+</code></pre>
+<p>The entire <code>handler</code> is treated as <code>options</code> and the <code>handler.handler</code> is actual handler of <code>watch</code>.  </p>
+<p>The <code>handler</code> could be a string, for example:</p>
+<pre><code class="language-vue">export default {
+  watch: {
+    todo: &#39;doSomething&#39;
+  },
+  methods: {
+    doSomething: function() { ... }
+  }
+}
+</code></pre>
+<p>Here is the code of dealing with above code:</p>
+<pre><code class="language-js">if (typeof handler === &#39;string&#39;) {
+  handler = vm[handler]
+}
+</code></pre>
+<p>In this case, it find the actual handler from the <code>vm</code> instance. After formailizing the data, it eventually calls:</p>
+<pre><code class="language-js">return vm.$watch(expOrFn, handler, options)
+</code></pre>
+<p>So, every watched property is created by <a target="_blank" rel="noopener" href="https://vuejs.org/v2/api/#vm-watch"><code>vm.$watch</code></a>.</p>
+<h2 id="vue-watch"><a class="heading-anchor" href="#vue-watch">#</a>Vue.$watch</h2>
+<p><code>vm.$watch</code> is defined at the end of <code>core/instance/state</code>.</p>
+<pre><code class="language-js">Vue.prototype.$watch = function (
+  expOrFn: string | Function,
+  cb: any,
+  options?: Object
+): Function {
+  const vm: Component = this
+  if (isPlainObject(cb)) {
+    return createWatcher(vm, expOrFn, cb, options)
+  }
+  options = options || {}
+  options.user = true
+  const watcher = new Watcher(vm, expOrFn, cb, options)
+  if (options.immediate) {
+    try {
+      cb.call(vm, watcher.value)
+    } catch (error) {
+      handleError(error, vm, `callback for immediate watcher &quot;${watcher.expression}&quot;`)
+    }
+  }
+  return function unwatchFn () {
+    watcher.teardown()
+  }
+}
+</code></pre>
+<p>Assign <code>this</code> to local variable <code>vm</code>.  </p>
+<p>The <code>cb</code> is the second parameter of the <code>$watch</code> which is the callback of <code>watcher</code>. 
+If the <code>cb</code> is a plain object, then it calls <code>createWatcher</code> and return. The <code>createWatcher</code> eventually calls the <code>vm.$watch</code> as well except the <code>cb</code> is a function.</p>
+<pre><code class="language-js">options = options || {}
+options.user = true
+const watcher = new Watcher(vm, expOrFn, cb, options)
+</code></pre>
+<p>Assign an empty object to <code>options</code> in case <code>options</code> is falsy.  </p>
+<p>Set the <code>user</code> to true. We will talk about what this <code>user</code> does.  </p>
+<p>Then, it creates a <code>watcher</code> instance. As we explained before, the <code>computed</code> property eventually creates a <code>watcher</code> as well.
+So, essentially, the <code>watch</code> and <code>computed</code> are the same. They are all watchers.  But, there is
+slight difference between them. You will understand this difference when we talk about how is <code>watcher</code> updated.</p>
+<pre><code class="language-js">if (options.immediate) {
+  try {
+    cb.call(vm, watcher.value)
+  } catch (error) {
+    handleError(error, vm, `callback for immediate watcher &quot;${watcher.expression}&quot;`)
+  }
+}
+</code></pre>
+<p>This <code>if</code> block handles the <a target="_blank" rel="noopener" href="https://vuejs.org/v2/api/#vm-watch"><code>immediate</code> option</a>;
+If the <code>immediate</code> is <code>ture</code>, <code>cb</code> is instantly called.  </p>
+<p>Since <code>cb</code> is defined by the developer, it is wrapped inside of <code>try...catch</code>.  </p>
+<p>Finally, it returns a function <code>unwatchFn</code>.</p>
+<pre><code class="language-js">return function unwatchFn () {
+  watcher.teardown()
+}
+</code></pre>
+<p>The <code>unwatchFn</code> calls the <code>teardown</code> method of <code>watcher</code>.  </p>
+<p>The <code>Vue.$watch</code> is finished. Its core functionality is creating a new instance of <code>Watcher</code> class.
+Now, Let&#39;s take a look at the <code>Watcher</code> class.</p>
+<h2 id="the-watcher-class"><a class="heading-anchor" href="#the-watcher-class">#</a>The Watcher Class</h2>
+<p>Before we step into <code>Watcher</code> class, Let&#39;s revist how is a <code>watcher</code> created.</p>
+<pre><code class="language-js">const watcher = new Watcher(vm, expOrFn, cb, options)
+</code></pre>
+<p>The most important parameters are the second and third parameter - <code>expOrFn</code> and <code>cb</code>.
+It means this <code>watcher</code> will watch on <code>expOrFn</code> and <code>cb</code> will be called if any change happens on <code>expOrFn</code>. With this in mind, Let start understanding the <code>Watcher</code> class.</p>
+<p>The <code>Watcher</code> class is defined in <code>core/observer/watcher</code>.
+The entire file just has the definition of <code>Watcher</code> class.  </p>
+<p>Above the deinition of the <code>Watcher</code> class, a brief comment describes what a <code>watcher</code> does.</p>
+<ol>
+<li>Parse an expression.</li>
+<li>Collect dependencies.</li>
+<li>Fire callback when the expression value changes.</li>
+</ol>
+<p>Let&#39;s see how <code>watcher</code> achieves this.  </p>
+<p>The most promient stuff when you place the first glimpse on the <code>Watcher</code> class is it has many instance variables.</p>
+<pre><code class="language-js">export default class Watcher {
+  vm: Component;
+  expression: string;
+  cb: Function;
+  id: number;
+  deep: boolean; // Whether to deeply watch on expOrFn
+  user: boolean; // Comparing to the system watcher, all the watchers created by user will be marked as user=true 
+  lazy: boolean; // The lazy watcher will have different strategy of updating.
+  sync: boolean; // Whether to do the update synchornously.
+  dirty: boolean; // Whether a watcher needs to be updated. This is just for the lazy watcher.
+  active: boolean; // Whether the watcher is still active.
+  deps: Array&lt;Dep&gt;;
+  newDeps: Array&lt;Dep&gt;;
+  depIds: SimpleSet;
+  newDepIds: SimpleSet;
+  before: ?Function;
+  getter: Function;
+  value: any;
+  ...
+}
+</code></pre>
+<p>These variables will be initialized in the <code>constructor</code>.</p>
+<pre><code class="language-js">export default class Watcher {
+  ...
+  constructor (
+    vm: Component,
+    expOrFn: string | Function,
+    cb: Function,
+    options?: ?Object,
+    isRenderWatcher?: boolean
+  ) {
+    this.vm = vm
+    if (isRenderWatcher) {
+      vm._watcher = this
+    }
+    vm._watchers.push(this)
+    ...
+  }
+  ...
+}
+</code></pre>
+<p>The <code>constructor</code> has 5 parameters.</p>
+<ol>
+<li><strong>vm</strong>: The component instance.</li>
+<li><strong>expOrFn</strong>: The expression or the function that water watches to.</li>
+<li><strong>cb</strong>: the callback when watcher detects the changes.</li>
+<li><strong>options</strong>: some options of watcher.</li>
+<li><strong>isRenderWatcher</strong>: Indicates whether a watcher watches the render function.</li>
+</ol>
+<p>In the <code>constrcutor</code>, firstly, it assigns the <code>vm</code> to <code>this.vm</code>.  </p>
+<p>Then it checks if this is a renderer watcher by checking <code>isRenderWatcher</code>. The
+<code>isRenderWatcher</code> is the fifth parameter of the <code>Watcher</code> constructor. And, it is
+only used by render function.</p>
+<pre><code class="language-js">// In core/instnace/lifecycle
+export function mountComponent {
+  ...
+  // we set this to vm._watcher inside the watcher&#39;s constructor
+  // since the watcher&#39;s initial patch may call $forceUpdate (e.g. inside child
+  // component&#39;s mounted hook), which relies on vm._watcher being already defined
+  new Watcher(vm, updateComponent, noop, {
+    before () {
+      if (vm._isMounted &amp;&amp; !vm._isDestroyed) {
+        callHook(vm, &#39;beforeUpdate&#39;)
+      }
+    }
+  }, true /* isRenderWatcher */) // &lt;= Set isRenderWatcher to true
+  ...
+}
+</code></pre>
+<p>If <code>isRenderWatcher</code> is <code>true</code>, then the current watcher is assign to <code>vm._watcher</code>.
+So, the <code>vm._watcher</code> is specifically points to the render watcher.
+A render watcher is still a watcher, so, it should be saved to <code>vm._watchers</code> as well.</p>
+<pre><code class="language-js">export default class Watcher {
+  ...
+  constructor (
+    vm: Component,
+    expOrFn: string | Function,
+    cb: Function,
+    options?: ?Object,
+    isRenderWatcher?: boolean
+  ) {
+    ...
+    // options
+    if (options) {
+      this.deep = !!options.deep
+      this.user = !!options.user
+      this.lazy = !!options.lazy
+      this.sync = !!options.sync
+      this.before = options.before
+    } else {
+      this.deep = this.user = this.lazy = this.sync = false
+    }
+    ...
+  }
+  ...
+}
+</code></pre>
+<p>If the <code>options</code> is passed, then set <code>deep</code>, <code>user</code>, <code>lazy</code>, <code>sync</code> as <code>Boolean</code> values on the watcher instance.
+<code>options.before</code> is set as well. If you notice in above <code>mountComponnet</code> example, <code>options.before</code> is passed as a function - to call <code>beforeUpdate</code> hook.</p>
+<p>If <code>options</code> isn&#39;t passed , then <code>deep</code>, <code>user</code>, <code>lazy</code> and <code>sync</code> are all set to <code>false</code>.</p>
+<pre><code class="language-js">export default class Watcher {
+  ...
+  constructor (
+    vm: Component,
+    expOrFn: string | Function,
+    cb: Function,
+    options?: ?Object,
+    isRenderWatcher?: boolean
+  ) {
+    ...
+    this.cb = cb  // -&gt; The callback
+    this.id = ++uid // uid for batching
+    this.active = true // -&gt; Whether the watcher is active or not.
+    this.dirty = this.lazy // for lazy watchers
+    this.deps = []
+    this.newDeps = []
+    this.depIds = new Set()
+    this.newDepIds = new Set()
+    this.expression = process.env.NODE_ENV !== &#39;production&#39;
+      ? expOrFn.toString()
+      : &#39;&#39;
+    ...
+  }
+  ...
+}
+</code></pre>
+<p>The <code>id</code> is a unique identifies for each watcher and will be used for batching update.  </p>
+<p>The <code>dirty</code> is initialized by <code>lazy</code> and the <code>lazy</code> is set by <code>options.lazy</code>.
+This means, for any lazy watcher, it is initialized as a dirty watcher.
+Remember,  <code>computedWatcherOptions</code> sets the <code>lazy</code> to <code>true</code> by default. And the <code>computedWatcherOptions</code> will be used for initialize the <code>computed property</code> watcher.</p>
+<pre><code class="language-js">const computedWatcherOptions = { lazy: true }
+</code></pre>
+<p>So, all the <code>computed property</code> is a lazy watcher. This is a very important differece between the <code>watch</code> and <code>computed</code>.
+<strong>What does <code>lazy</code> really mean here?</strong> We will explain it later on.  </p>
+<p>Then, a pair of variables are set: <code>deps</code> and <code>newDeps</code> - <code>depIds</code> and <code>newDepIds</code>.
+The former pair is an <code>Array</code>. The later pair is initialized as <code>Set</code>.  </p>
+<p>Next, it parses the <code>expOrFn</code>.</p>
+<pre><code class="language-js">export default class Watcher {
+  ...
+  constructor (
+    vm: Component,
+    expOrFn: string | Function,
+    cb: Function,
+    options?: ?Object,
+    isRenderWatcher?: boolean
+  ) {
+    ...
+    // parse expression for getter
+    if (typeof expOrFn === &#39;function&#39;) {
+      this.getter = expOrFn
+    } else {
+      this.getter = parsePath(expOrFn)
+      if (!this.getter) {
+        this.getter = noop
+        process.env.NODE_ENV !== &#39;production&#39; &amp;&amp; warn(
+          `Failed watching path: &quot;${expOrFn}&quot; ` +
+          &#39;Watcher only accepts simple dot-delimited paths. &#39; +
+          &#39;For full control, use a function instead.&#39;,
+          vm
+        )
+      }
+    }
+    ...
+  }
+  ...
+}
+</code></pre>
+<p>If the <code>expOrFn</code> is a function, then <code>expOrFn</code> is set to <code>this.getter</code> directly. Otherwise, it calls:</p>
+<pre><code class="language-js">this.getter = parsePath(expOrFn)
+</code></pre>
+<p>The <code>parsePath</code> is defined in <code>core/util/lang</code>.</p>
+<pre><code class="language-js">/**
+ * Parse simple path.
+ */
+const bailRE = new RegExp(`[^${unicodeRegExp.source}.$_\\d]`)
+export function parsePath (path: string): any {
+  if (bailRE.test(path)) {
+    return
+  }
+  const segments = path.split(&#39;.&#39;)
+  return function (obj) {
+    for (let i = 0; i &lt; segments.length; i++) {
+      if (!obj) return
+      obj = obj[segments[i]]
+    }
+    return obj
+  }
+}
+</code></pre>
+<p>The <code>path</code> is split by <code>.</code> and save the result to <code>segments</code>. Eventually, <code>parsePath</code> returns a function.  </p>
+<p>So the <code>getter</code> is always a function. This function simply traverse the <code>obj</code> according to the <code>path</code>.
+If the <code>obj</code> is <code>falsy</code>, it directly returns. In this case, the <code>getter</code> is null. If the environment is not a production environment, then it prints out a warning message.  </p>
+<p>The final piece of <code>constructor</code> is</p>
+<pre><code class="language-js">export default class Watcher {
+  ...
+  constructor (
+    vm: Component,
+    expOrFn: string | Function,
+    cb: Function,
+    options?: ?Object,
+    isRenderWatcher?: boolean
+  ) {
+    ...
+    this.value = this.lazy
+      ? undefined
+      : this.get()
+    ...
+  }
+  ...
+}
+</code></pre>
+<p>This is ternery operation. The <code>value</code> is the value of the <code>watcher</code>. If the <code>lazy</code> is <code>true</code>, then the <code>value</code> initialized as <code>undefined</code>.
+Otherwise, it calls <code>get</code> method to get the value. This is why when a <code>computed property</code> is initialized, and it is not used in <code>watch</code> or <code>render function</code>,
+its value is <code>undefined</code>.</p>
+<p>Until now, a watcher has no relationship with <code>dep</code>. Let&#39;s see how the <code>dep</code> is bound to a watcher.</p>
+<h2 id="collect-the-dependents"><a class="heading-anchor" href="#collect-the-dependents">#</a>Collect the dependents.</h2>
+<p>Let&#39;s look at the example at the beginning:</p>
+<pre><code class="language-vue">&lt;script&gt;
+export default {
+  name: &#39;todo&#39;,
+  data: {
+    todo: {
+      text: &quot;Finish the design&quot;, // &lt;= holds a dep
+      done: false // &lt;= holds a dep
+    } // &lt;= holds an observer object.
+  },
+  watch: {
+    &#39;todo.done&#39;: function todoIsDone() { ... }
+  },
+}
+&lt;/script&gt;
+</code></pre>
+<p>According to above explanation, the <code>todo.done</code> is <code>watched</code> is parsed to a function and assigned to <code>getter</code>.
+The <code>watch</code> is not lazy, so it directly calls the method <code>get</code>.</p>
+<pre><code class="language-js">/**
+ * Evaluate the getter, and re-collect dependencies.
+ */
+get () {
+  pushTarget(this)
+  let value
+  const vm = this.vm
+  try {
+    value = this.getter.call(vm, vm)
+  } catch (e) {
+    if (this.user) {
+      handleError(e, vm, `getter for watcher &quot;${this.expression}&quot;`)
+    } else {
+      throw e
+    }
+  } finally {
+    // &quot;touch&quot; every property so they are all tracked as
+    // dependencies for deep watching
+    if (this.deep) {
+      traverse(value)
+    }
+    popTarget()
+    this.cleanupDeps()
+  }
+  return value
+}
+</code></pre>
+<p>The first statement of <code>get</code> is <code>pushTarget</code>. This method was explained <a href="data.html#pushtarget-and-poptarget">here</a>.<br>So, currently, <code>Dep.target</code> points to the watcher of <code>todo.done</code>.  </p>
+<p>Then, it defines a variable <code>value</code> and a constant <code>vm</code> which points to current component. It follows a <code>try...catch...finally</code> block.</p>
+<pre><code class="language-js">get () {
+  try {
+    value = this.getter.call(vm, vm);
+  }
+}
+</code></pre>
+<p>The <code>try</code> block is simple. It simply calls the <code>getter</code> of watcher.  </p>
+<p><strong>By calling the <code>getter</code>, the watcher finishes collecting the dependents of the watcher.</strong>  </p>
+<p>For example, when accessing the <code>todo.done</code>, it will access <code>this._data.todo</code>. The <code>todo</code> property on <code>this._data</code> has defined the <code>getter</code> by the <code>defineReactive</code>. 
+This is part of turning the data into reactive. Now, let&#39;s revisit the <code>defineReactive</code>.</p>
+<pre><code class="language-js">export function defineReactive (
+  obj: Object,
+  key: string,
+  val: any,
+  customSetter?: ?Function,
+  shallow?: boolean
+) {
+  ...
+  Object.defineProperty(obj, key, {
+    ...
+    get: function reactiveGetter () {
+      const value = getter ? getter.call(obj) : val
+      if (Dep.target) {
+        dep.depend()
+        if (childOb) {
+          childOb.dep.depend()
+          if (Array.isArray(value)) {
+            dependArray(value)
+          }
+        }
+      }
+      return value
+    }
+  });
+}
+</code></pre>
+<p>In the <code>reactiveGetter</code>, it firstly gets the <code>value</code>. If the <code>getter</code> is defined, then calling the <code>getter</code>, otherwise, directly uses the <code>val</code>.  </p>
+<p>Then, it comes to an <code>if</code> block whose condition is <code>Dep.target</code> is existed. At this time, the <code>Dep.target</code> points to the watcher of <code>todo.done</code>.
+Therefore, it meets the condition of <code>if</code> and get into the <code>if</code> block.</p>
+<pre><code class="language-js">dep.depend()
+</code></pre>
+<p>The <code>depend</code> method is defined in <code>Dep</code> class.</p>
+<pre><code class="language-js">export default class Dep {
+  ...
+  depend () {
+    if (Dep.target) {
+      Dep.target.addDep(this)
+    }
+  }
+  ...
+}
+</code></pre>
+<p>Since the <code>Dep.target</code> points to the watcher of <code>todo.done</code>, so it calls the <code>addDep</code> on the watcher by passing the current <code>dep</code> as the only parameter.<br>Let&#39;s see the method <code>addDep</code> on the <code>Watcher</code> class.</p>
+<pre><code class="language-js">export default class Watcher {
+  ...
+  /**
+   * Add a dependency to this directive.
+   */
+  addDep (dep: Dep) {
+    const id = dep.id
+    if (!this.newDepIds.has(id)) {
+      this.newDepIds.add(id)
+      this.newDeps.push(dep)
+      if (!this.depIds.has(id)) {
+        dep.addSub(this)
+      }
+    }
+  }
+
+  /**
+   * Clean up for dependency collection.
+   */
+  cleanupDeps () {
+    let i = this.deps.length
+    while (i--) {
+      const dep = this.deps[i]
+      if (!this.newDepIds.has(dep.id)) {
+        dep.removeSub(this)
+      }
+    }
+    let tmp = this.depIds
+    this.depIds = this.newDepIds
+    this.newDepIds = tmp
+    this.newDepIds.clear()
+    tmp = this.deps
+    this.deps = this.newDeps
+    this.newDeps = tmp
+    this.newDeps.length = 0
+  }
+  ...
+}
+</code></pre>
+<p>The <code>addDep</code> and <code>cleanupDeps</code> are the opposite operations. We explain them together because both methods use <code>deps/depIds</code> and <code>newDeps/newDepIds</code>.  </p>
+<p><strong>Why not just haveing <code>deps</code> to store all the <code>dep</code>?</strong>  </p>
+<p>The anwser is it needs to clean up the unused <code>dep</code>. For example:</p>
+<pre><code class="language-vue">&lt;script&gt;
+export default {
+  name: &#39;todo&#39;,
+  data: {
+    todo: {
+      success: &quot;Finish the design&quot;,
+      failure: &quot;Abort the task&quot;,
+      done: false
+    }
+  },
+  computed: {
+    message() {
+      return this.todo.done
+        ? this.todo.success
+        : this.todo.failure;
+    }
+  },
+  methods: {
+    finish() {
+      this.todo.done = true;
+    }
+  }
+}
+&lt;/script&gt;
+</code></pre>
+<p>In this example, when computed property <code>message</code> is initialized, since <code>this.todo.done</code> is <code>false</code>, <code>this.todo.failure</code> is accessed.
+So, the computed property has 4 <code>deps</code>. They are <code>{3, 4, 7, 6}</code>. When the method <code>finish</code> is called, <code>this.todo.success</code> will accessed.
+Therefore, the dependents change to <code>{3, 4, 7, 5}</code>. The <code>dep</code> 6 is replaced by <code>dep</code> 5.  </p>
+<ol>
+<li><code>newDepIds</code> and <code>newDeps</code> save the new dependents - The newly collected dependents by current cycle of evaluation.</li>
+<li><code>depIds</code> and <code>deps</code> save the old dependents (last cycle of evaluation).</li>
+</ol>
+<p>When <code>todo.done</code> is accessed, the computed property <code>message</code> adds it as dependent.<br>It saves the <code>dep.id</code> to the local constant <code>id</code>; If this new dependent hasn&#39;t been added in the current cycle of evaluation,
+then it adds the id of <code>dep</code> to <code>newDepIds</code> and push <code>dep</code> to <code>newDeps</code>. This is a simple logic to avoid adding duplicated dependent.</p>
+<pre><code class="language-js">if (!this.depIds.has(id)) {
+  dep.addSub(this)
+}
+</code></pre>
+<p>If the current <code>dep</code> hasn&#39;t been collected during last cycle of evaluation, then it adds the evaluating watcher to current <code>dep</code>.
+<code>addSub</code> simply adds the watcher to <code>dep.subs</code>.</p>
+<pre><code class="language-js">addSub (sub: Watcher) {
+  this.subs.push(sub)
+}
+</code></pre>
+<p>After this, the watcher knows the dependent and vice versa.  </p>
+<p><img src="assets/vue-reactivity-watcher.png" alt="watcher image"></p>
+<p>By far, the <code>dep.depend()</code> is done. Essentially, the <code>dep.depend()</code> is used for adding this <code>dep</code> to the current watcher.<br>It is important to know that this <code>dep</code> is the one in the closure of <code>defineReactive</code>.  </p>
+<p>However, every <code>observer</code> also has a <code>dep</code> - <code>__ob__.dep</code>. We will see what is it for next.</p>
+<pre><code class="language-js">export function defineReactive (
+  obj: Object,
+  key: string,
+  val: any,
+  customSetter?: ?Function,
+  shallow?: boolean
+) {
+  ...
+  let childOb = !shallow &amp;&amp; observe(val)
+  Object.defineProperty(obj, key, {
+    ...
+    get: function reactiveGetter () {
+      ...
+      if (Dep.target) {
+        dep.depend()
+        if (childOb) {
+          childOb.dep.depend()
+          if (Array.isArray(value)) {
+            dependArray(value)
+          }
+        }
+      }
+      return value
+    }
+  });
+}
+</code></pre>
+<p>After <code>dep.depend()</code>, it checks if <code>childOb</code> is existed. The <code>childOb</code> is deinfed before <code>Object.defineProperty</code> is called.</p>
+<pre><code class="language-js">let childOb = !shallow &amp;&amp; observe(val)
+</code></pre>
+<p>The <code>shallow</code> is last parameter of <code>defineReactive</code>. In <code>Observer</code> class, it doesn&#39;t use this parameter. Thus, <code>!shallow</code> is <code>true</code> and it will start recursively observing the <code>val</code>. The <code>Observe(val)</code> returns an <code>observer</code> only if <code>val</code> is an <code>Object</code> or <code>Array</code>. For example, <code>this.todo</code> returns an <code>Object</code>. In this case, <code>childOb</code> eventually points to <code>this.todo.__ob__</code>.  </p>
+<p>Inside of the <code>if</code> block,</p>
+<pre><code class="language-js">childOb.dep.depend()
+</code></pre>
+<p>The <code>dep</code> of <code>this.todo.__ob__</code> is collected as the dependent of current watcher. At this point, both the closure <code>dep</code> of <code>this.todo</code> and observer <code>dep</code> of <code>this.todo.__ob__</code> is collected as the dependents.  </p>
+<p><strong>Why are both <code>dep</code> collected for an <code>Object</code>?</strong>  </p>
+<p>The closure <code>dep</code> can only detect the change made directly on <code>this.todo</code>. For example:</p>
+<pre><code class="language-js">this.todo.done = true;
+</code></pre>
+<p>However, if user wants to add a new property to <code>this.todo</code>, it has to rely on <code>observer.dep</code> to detect the change. This is what the <a target="_blank" rel="noopener" href="https://vuejs.org/v2/guide/reactivity.html#For-Objects">doc</a> tries to explain. We will cover this when we explain <code>Vue.$set</code> and <code>Vue.$delete</code>.  </p>
+<pre><code class="language-js">  ...
+  if (Array.isArray(value)) {
+    dependArray(value)
+  }
+  ...
+</code></pre>
+<p>The <code>childOb.dep</code> is collected no matter whether the <code>childOb</code> is a plain object or an <code>Array</code>.
+In case the <code>value</code> is an <code>Array</code>, it needs to collect every item as dependent if the item is an <code>object</code>.</p>
+<pre><code class="language-js">/**
+ * Collect dependencies on array elements when the array is touched, since
+ * we cannot intercept array element access like property getters.
+ */
+function dependArray (value: Array&lt;any&gt;) {
+  for (let e, i = 0, l = value.length; i &lt; l; i++) {
+    e = value[i]
+    e &amp;&amp; e.__ob__ &amp;&amp; e.__ob__.dep.depend()
+    if (Array.isArray(e)) {
+      dependArray(e)
+    }
+  }
+}
+</code></pre>
+<p><code>dependArray</code> goes through each item of the array. In case the item has <code>observer</code>, it is collected as dependent - <code>e.__ob__.dep.depend()</code>. If the item is an array, it recursively calls <code>dependArray</code>.  </p>
+<p>These are all <code>reactiveGetter</code> does. We can see it primary functionality is collecting the dependents. On the other side, <code>reactiveSetter</code> notify the <code>watcher</code> that something has changed.</p>
+<h2 id="notify-the-watcher"><a class="heading-anchor" href="#notify-the-watcher">#</a>Notify the watcher</h2>
+<p>When the property of object or item in an <code>Array</code> is changed, the <code>setter</code> shold notify the watcher.</p>
+<pre><code class="language-js">export function defineReactive (
+  obj: Object,
+  key: string,
+  val: any,
+  customSetter?: ?Function,
+  shallow?: boolean
+) {
+  ...
+  let childOb = !shallow &amp;&amp; observe(val)
+  Object.defineProperty(obj, key, {
+    ...
+    set: function reactiveSetter (newVal) {
+      const value = getter ? getter.call(obj) : val
+      /* eslint-disable no-self-compare */
+      if (newVal === value || (newVal !== newVal &amp;&amp; value !== value)) {
+        return
+      }
+      /* eslint-enable no-self-compare */
+      if (process.env.NODE_ENV !== &#39;production&#39; &amp;&amp; customSetter) {
+        customSetter()
+      }
+      // #7981: for accessor properties without setter
+      if (getter &amp;&amp; !setter) return
+      if (setter) {
+        setter.call(obj, newVal)
+      } else {
+        val = newVal
+      }
+      childOb = !shallow &amp;&amp; observe(newVal)
+      dep.notify()
+    }
+  });
+}
+</code></pre>
+<p>First, it gets the value. This is the old value. The new value is passed as the parameter - <code>newVal</code>.
+If the <code>newVal</code> is strictly equal to <code>value</code>, the <code>setter</code> directly returns. So, setting the same value won&#39;t notify the watcher.  </p>
+<p>Let&#39;s see the second condition.</p>
+<pre><code class="language-js">newVal !== newVal &amp;&amp; value !== value
+</code></pre>
+<p>Looks weried? If you know <code>NaN</code> is the only value that doesn&#39;t equal to itself in Javascript, then this would make sense.  If you don&#39;t, please check this <a target="_blank" rel="noopener" href="http://adripofjavascript.com/blog/drips/the-problem-with-testing-for-nan-in-javascript.html">article</a>. This condition is used for checking whether the <code>newVal</code> and <code>val</code> are both <code>NaN</code>. If yes, the <code>setter</code> directly returns.  </p>
+<p>Next, the <code>customSetter</code> is called when the environment isn&#39;t the production environment. It is the forth parameter of <code>defineReactive</code>.
+It is used in <code>initProps</code>.</p>
+<pre><code class="language-js">defineReactive(props, key, value, () =&gt; {  // &lt;= The customSetter
+  if (!isRoot &amp;&amp; !isUpdatingChildComponent) {
+    warn(
+      `Avoid mutating a prop directly since the value will be ` +
+      `overwritten whenever the parent component re-renders. ` +
+      `Instead, use a data or computed property based on the prop&#39;s ` +
+      `value. Prop being mutated: &quot;${key}&quot;`,
+      vm
+    )
+  }
+})
+</code></pre>
+<p>If the condition is met, the <code>customSetter</code> prints out the famous <code>prop shouldn&#39;t be changed</code> warning message. About the condition, you can ignore it for now. We will explain it in later chapter.</p>
+<pre><code class="language-js">// #7981: for accessor properties without setter
+if (getter &amp;&amp; !setter) return
+</code></pre>
+<p>This <a target="_blank" rel="noopener" href="https://github.com/vuejs/vue/issues/7280#issuecomment-379529594">comment</a> explains this code very well.</p>
+<pre><code class="language-js">if (setter) {
+  setter.call(obj, newVal)
+} else {
+  val = newVal
+}
+</code></pre>
+<p>If the property has the <code>setter</code> defined, then the <code>setter</code> is called with <code>newVal</code>. Otherwise, setting the <code>newVal</code> to <code>val</code>.</p>
+<pre><code class="language-js">childOb = !shallow &amp;&amp; observe(newVal)
+</code></pre>
+<p>The <code>setter</code> set the <code>childOb</code> if the <code>newVal</code> is an <code>object</code>.
+The last statement of <code>setter</code> is calling <code>notify</code> on <code>dep</code>.</p>
+<pre><code class="language-js">dep.notify();
+</code></pre>
+<p>The <code>notify</code> is defined on the <code>Dep</code>. It is not very complicated.</p>
+<pre><code class="language-js">notify () {
+  // stabilize the subscriber list first
+  const subs = this.subs.slice()
+  if (process.env.NODE_ENV !== &#39;production&#39; &amp;&amp; !config.async) {
+    // subs aren&#39;t sorted in scheduler if not running async
+    // we need to sort them now to make sure they fire in correct
+    // order
+    subs.sort((a, b) =&gt; a.id - b.id)
+  }
+  for (let i = 0, l = subs.length; i &lt; l; i++) {
+    subs[i].update()
+  }
+}
+</code></pre>
+<p>As we explained before, the <code>dep.subs</code> saves all the watchers of <code>dep</code>.  </p>
+<p>If the environment is not a production environment and the <code>config.async</code> is <code>falsy</code>, then sort the watchers in the <code>deps.subs</code> as ascending order.
+If you have question about why the <code>dep.subs</code> is sorted only when the <code>config.async</code> is <code>falsy</code>, you can refer to this <a target="_blank" rel="noopener" href="https://github.com/vuejs/vue/pull/8240">issue</a>.  </p>
+<p>Finally, the <code>notify</code> goes through <code>dep.subs</code> and call <code>update</code> on each watcher. This tells each watcher who is watching this dependent to update.  </p>
+<p>Let&#39;s look at the <code>update</code> on the watcher.</p>
+<pre><code class="language-js">/**
+ * Subscriber interface.
+ * Will be called when a dependency changes.
+ */
+update () {
+  /* istanbul ignore else */
+  if (this.lazy) {
+    this.dirty = true
+  } else if (this.sync) {
+    this.run()
+  } else {
+    queueWatcher(this)
+  }
+}
+</code></pre>
+<p>If the watcher is lazy, only set <code>dirty</code> as <code>true</code>. You might remember that the computed property is lazy. And, this is what <code>lazy</code> really means. When the computed property needs to update, instead of re-computing itself, it just sets <code>dirty</code> to <code>true</code>. During next evaluation of computed watcher, the new value will be calcualted.  </p>
+<p>If the watcher is set to <code>sync</code>, then directly call <code>run</code> method. Othewise, which by defualt asynchonorously update, it saves the current watcher to a queue by <code>queueWatcher(this)</code>.  </p>
+<p>So far, the reactivy system finishes the entire cycle of reacting to a change.  </p>
+<p>Next, let&#39;s see how the watcher is updated.</p>
+
+    </article>
+  </main>
+</div>
+</body>
+</html>
