@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { Storage } from "aws-amplify";
+import LeetCodeBadge from "../components/LeetCodeBadge.vue";
 
 const avatarUrl = ref("");
 
@@ -50,6 +51,7 @@ onMounted(async () => {
 <template>
   <!-- HERO -->
   <section id="hero">
+    <LeetCodeBadge class="hero-leetcode-badge" />
     <div class="hero-text">
       <div class="hero-eyebrow">Full Stack Developer</div>
       <h1 class="hero-name">Jerry <em>Li</em></h1>
@@ -464,6 +466,13 @@ onMounted(async () => {
 .hero-text {
   position: relative;
   z-index: 1;
+}
+
+.hero-leetcode-badge {
+  position: absolute;
+  top: 6.5rem;
+  right: 4rem;
+  z-index: 2;
 }
 
 .hero-eyebrow {
@@ -1122,6 +1131,11 @@ footer {
 
   .hero-visual {
     margin-top: 3rem;
+  }
+
+  .hero-leetcode-badge {
+    position: static;
+    margin: 0 auto 2rem;
   }
 
   section {
